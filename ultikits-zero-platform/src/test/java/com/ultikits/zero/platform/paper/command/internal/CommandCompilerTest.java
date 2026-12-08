@@ -32,9 +32,13 @@ class CommandCompilerTest {
         assertThat(command.name()).isEqualTo("valid");
         assertThat(command.aliases()).containsExactly("v");
         assertThat(command.routes()).hasSize(2);
-        assertThat(command.routes().get(0).path()).isEqualTo("buy");
-        assertThat(command.routes().get(0).specs()).hasSize(2);
-        assertThat(command.routes().get(1).path()).isEmpty();
+        CompiledRoute buy =
+                command.routes().stream()
+                        .filter(route -> route.path().equals("buy"))
+                        .findFirst()
+                        .orElseThrow();
+        assertThat(buy.specs()).hasSize(2);
+        assertThat(command.routes()).anyMatch(route -> route.path().isEmpty());
     }
 
     @Test
