@@ -1,0 +1,30 @@
+# Changelog
+
+All notable changes to this project are documented here. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
+[Semantic Versioning](https://semver.org/). `0.x` is experimental; see `COMPATIBILITY.md`.
+
+## [Unreleased]
+
+### Added
+
+- Four-module Maven reactor (`kernel`, `game`, `platform`, `distribution`) with compile-enforced
+  layer direction and a single published coordinate, `com.ultikits:UltiKits-Zero`.
+- Maven Wrapper 3.3.4 pinned to Maven 3.9.11; builds require JDK 25.
+- Spotless (google-java-format 1.32.0, AOSP style) and Maven Enforcer gates.
+- ArchUnit layer/slice/cycle/internal-leak/kernel-purity/Bukkit-access rules with violation
+  fixtures that prove every rule fires.
+- Source-rule gate for banned packages, package-name literals, relative resources, `ServiceLoader`,
+  static mutable state, `ThreadLocal`, bare threads/executors, `System.out/err`, `printStackTrace`,
+  `setAccessible`, process/network APIs, oversized files and `Bukkit.*` outside platform/bootstrap.
+- POM policy, flattened-POM and shaded-JAR gates; structure report generation.
+- Contract `package-info.java` files for all kernel and game slices, plus the platform adapter tree.
+- Governance documents: design seed, five ADRs, owners, rule status, debt ledger, error-code catalog,
+  README (English and Chinese), PROJECT, COMPATIBILITY and CONTRIBUTING.
+- GitHub Actions CI (JDK 25 `verify` plus an isolated kernel lane), PR checklist and issue forms.
+
+### Notes
+
+- No public API yet: M0 ships governance and the skeleton only. M1 adds the container, entry points
+  and the sample plugin.
+- The empty-skeleton ArchUnit override is recorded as `DEBT-Z001` and expires at `0.2.0`.
