@@ -1,0 +1,11 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Design document and roadmap
+    url: https://github.com/UltiKits/Zero/blob/main/docs/ultikits-zero-design.md
+    about: Read the scope, layers, slices and milestones before proposing a feature.
+  - name: Compatibility promises
+    url: https://github.com/UltiKits/Zero/blob/main/COMPATIBILITY.md
+    about: Supported Paper/Java baseline, access modes, reload semantics and non-goals.
+  - name: Contributing and gates
+    url: https://github.com/UltiKits/Zero/blob/main/CONTRIBUTING.md
+    about: How to build, format and verify a change locally.

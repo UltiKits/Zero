@@ -1,0 +1,63 @@
+name: Feature request
+description: Propose a capability or a design change
+title: "feat: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        UltiKits Zero is deliberately small. Please check the non-goals in
+        [COMPATIBILITY.md](https://github.com/UltiKits/Zero/blob/main/COMPATIBILITY.md) and the design
+        document before proposing a feature. "UltiTools has it" is not by itself a reason to add it.
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: What boilerplate or limitation are you hitting? Describe the plugin, not the solution.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed API or behaviour
+      description: Signatures, usage example, and which layer/slice it belongs to.
+      render: java
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+      description: Direct Bukkit use, another library, or a recipe instead of core API.
+    validations:
+      required: false
+  - type: dropdown
+    id: layer
+    attributes:
+      label: Proposed layer
+      options:
+        - kernel
+        - game
+        - platform
+        - bootstrap / distribution
+        - Not sure
+    validations:
+      required: true
+  - type: input
+    id: slice
+    attributes:
+      label: Proposed slice
+      placeholder: "command"
+    validations:
+      required: false
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Scope checks
+      options:
+        - label: This is not one of the documented non-goals (modules, cloud, AOP, economy/mail domains, Folia, Spigot, admin commands).
+          required: true
+        - label: This does not require a new runtime dependency.
+          required: true
+        - label: I understand that a structural change needs an ADR before implementation.
+          required: true
