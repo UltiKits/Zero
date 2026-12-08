@@ -26,4 +26,12 @@ public @interface Subcommand {
 
     /** One-line description used in the generated help. */
     String description() default "";
+
+    /**
+     * Whether the sender must be a server operator in addition to any permission. A route value
+     * narrows the root command; it can never relax {@link Command#requireOp()}.
+     *
+     * @since 0.2.0
+     */
+    boolean requireOp() default false;
 }

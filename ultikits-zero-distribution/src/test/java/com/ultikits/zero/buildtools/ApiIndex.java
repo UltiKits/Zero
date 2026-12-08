@@ -19,7 +19,23 @@ import java.util.regex.Pattern;
  */
 public final class ApiIndex {
 
-    public static final int MAX_TYPES = 60;
+    public static final int MAX_TYPES = 100;
+
+    /** The closed platform-type allowlist from ADR-0003. */
+    public static final java.util.List<String> PLATFORM_TYPES =
+            java.util.List.of(
+                    "org.bukkit.entity.Player",
+                    "org.bukkit.command.CommandSender",
+                    "org.bukkit.inventory.ItemStack",
+                    "org.bukkit.Location",
+                    "org.bukkit.World",
+                    "org.bukkit.entity.Entity",
+                    "org.bukkit.Material",
+                    "org.bukkit.NamespacedKey",
+                    "org.bukkit.plugin.Plugin",
+                    "io.papermc.paper.datacomponent.DataComponentType",
+                    "net.kyori.adventure.text.Component",
+                    "net.kyori.adventure.audience.Audience");
 
     private static final String ROOT = "com.ultikits.zero";
     private static final Pattern PUBLIC_TYPE =
@@ -51,6 +67,7 @@ public final class ApiIndex {
         index.put("version", RepoLayout.projectVersion());
         index.put("typeCount", entries.size());
         index.put("maxTypes", MAX_TYPES);
+        index.put("platformTypes", PLATFORM_TYPES);
         List<Object> types = new ArrayList<>();
         for (TypeEntry entry : entries) {
             Map<String, Object> type = new LinkedHashMap<>();

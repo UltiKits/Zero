@@ -45,7 +45,9 @@ public final class ErrorCode {
     public static final ErrorCode DATA_WRITE_FAILED =
             new ErrorCode("ZERO-3103", "Atomic write failed");
     public static final ErrorCode DATA_TRANSACTION_TIMEOUT =
-            new ErrorCode("ZERO-3104", "Transaction timed out");
+            new ErrorCode("ZERO-3104", "Data write timed out");
+    public static final ErrorCode DATA_LOCKED =
+            new ErrorCode("ZERO-3106", "Data store is already in use");
 
     public static final ErrorCode CONTAINER_CIRCULAR_DEPENDENCY =
             new ErrorCode("ZERO-4101", "Circular dependency");

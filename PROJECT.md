@@ -1,6 +1,6 @@
 # PROJECT.md — UltiKits Zero repository control card
 
-Status: living document. Baseline: `0.1.0` (M5 release). Owner: maintainer.
+Status: living document. Baseline: `0.3.0` (M7 developer-experience completion). Owner: maintainer.
 Review: every release and whenever the build, CI or branch workflow changes.
 
 This file is the single source of truth for **how the repository is built and changed**. Product
@@ -84,8 +84,14 @@ export JAVA_HOME=/path/to/jdk-25
 | Self-contained published POM, third-party-free JAR, size budget | `PublishArtifactIT` | `verify` |
 | Structure report | `StructureReportIT` | `verify` |
 | Formatting | Spotless | `verify` |
+| Public platform-type allowlist | `PlatformTypeAllowlistTest` | `test` |
+| Documentation version/ADR consistency | `DocumentationConsistencyTest` | `test` |
+| Relocated JAR class loading | `RelocationIT` (profile `relocation`) | CI relocation job |
+| Coverage reports and threshold | JaCoCo | `verify` |
+| Aggregated Javadoc | `maven-javadoc-plugin` | `verify` |
+| Central publishing profile | `maven-gpg-plugin`, `central-publishing-maven-plugin` | `release` profile / tag |
 
-The detailed rule inventory and M0 status are in [`docs/architecture/rules.md`](docs/architecture/rules.md).
+The detailed rule inventory and current status are in [`docs/architecture/rules.md`](docs/architecture/rules.md).
 
 ## 5. Branch, commit and review workflow
 
@@ -134,5 +140,6 @@ A change is done only when:
 - unit tests plus at least one integration test cover the slice;
 - error codes, documentation and the changelog are updated;
 - performance budgets (startup, JAR size, main-thread blocking) are unaffected;
+- every module produces a JaCoCo report and the aggregate coverage gate is green;
 - no new debt was added, or an ADR and an expiring debt row were added with it;
 - the example plugin or cookbook has a runnable snippet (M1+).

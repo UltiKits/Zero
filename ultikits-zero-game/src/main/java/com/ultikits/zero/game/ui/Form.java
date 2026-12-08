@@ -9,8 +9,10 @@ import java.util.function.Consumer;
 import java.util.regex.Pattern;
 
 /**
- * A chat-driven form: the backend prompts for each field in order and submits the collected values.
- * Answers are keyed by the field key and are never parsed into types by the form itself.
+ * A dialog form: the backend prompts for each field and submits the collected values. Answers are
+ * keyed by the field key and remain strings: a toggle submits {@code true}/{@code false}, a number
+ * submits its textual value without a trailing {@code .0}, and a choice submits the selected option
+ * id. The form itself never converts an answer to a domain type.
  *
  * <p>Thread affinity: {@link com.ultikits.zero.kernel.runtime.spi.Affinity#GLOBAL}.
  *
@@ -46,15 +48,87 @@ public final class Form {
         return onSubmit;
     }
 
-    /** One prompt. */
-    public record Field(String key, Text label, boolean required) {
+    /** One prompt; the concrete type selects the dialog input. */
+    public sealed interface Field permits TextField, ToggleField, NumberField, ChoiceField {
 
-        public Field {
-            Objects.requireNonNull(key, "key");
+        /** The answer key, also used as the dialog input key. */
+        String key();
+
+        /** The label shown next to the input. */
+        Text label();
+    }
+
+    /** A free-text input. */
+    public record TextField(String key, Text label, boolean required) implements Field {
+
+        public TextField {
+            validateKey(key);
             Objects.requireNonNull(label, "label");
         }
     }
 
+    /** A boolean toggle. */
+    public record ToggleField(String key, Text label, boolean initial) implements Field {
+
+        public ToggleField {
+            validateKey(key);
+            Objects.requireNonNull(label, "label");
+        }
+    }
+
+    /** A numeric slider between {@code min} and {@code max}. */
+    public record NumberField(
+            String key, Text label, double min, double max, double step, double initial)
+            implements Field {
+
+        public NumberField {
+            validateKey(key);
+            Objects.requireNonNull(label, "label");
+            if (!(min < max)) {
+                throw new IllegalArgumentException("a number field needs min < max");
+            }
+            if (!(step > 0)) {
+                throw new IllegalArgumentException("a number field needs a positive step");
+            }
+            if (initial < min || initial > max) {
+                throw new IllegalArgumentException("the initial number must be within the range");
+            }
+        }
+    }
+
+    /** A single-choice (radio) input. */
+    public record ChoiceField(String key, Text label, List<Option> options, String initial)
+            implements Field {
+
+        public ChoiceField {
+            validateKey(key);
+            Objects.requireNonNull(label, "label");
+            Objects.requireNonNull(options, "options");
+            if (options.isEmpty()) {
+                throw new IllegalArgumentException("a choice field needs at least one option");
+            }
+            List<Option> copy = List.copyOf(options);
+            if (copy.stream().map(Option::id).distinct().count() != copy.size()) {
+                throw new IllegalArgumentException("choice option ids must be unique");
+            }
+            if (copy.stream().noneMatch(option -> option.id().equals(initial))) {
+                throw new IllegalArgumentException(
+                        "the initial choice must be one of the declared options");
+            }
+            options = copy;
+        }
+    }
+
+    /** One option of a {@link ChoiceField}. */
+    public record Option(String id, Text label) {
+
+        public Option {
+            validateKey(id);
+            Objects.requireNonNull(label, "label");
+        }
+    }
+
+    /** Builds a validated form. */
     public static final class Builder {
 
         private final Text title;
@@ -65,12 +139,25 @@ public final class Form {
             this.title = Objects.requireNonNull(title, "title");
         }
 
-        public Builder field(String key, Text label, boolean required) {
-            if (!KEY.matcher(key).matches()) {
-                throw new IllegalArgumentException("invalid field key: " + key);
-            }
-            fields.add(new Field(key, label, required));
-            return this;
+        /** Adds a free-text field; a required field rejects a blank answer. */
+        public Builder text(String key, Text label, boolean required) {
+            return add(new TextField(key, label, required));
+        }
+
+        /** Adds a boolean toggle. */
+        public Builder toggle(String key, Text label, boolean initial) {
+            return add(new ToggleField(key, label, initial));
+        }
+
+        /** Adds a numeric slider. */
+        public Builder number(
+                String key, Text label, double min, double max, double step, double initial) {
+            return add(new NumberField(key, label, min, max, step, initial));
+        }
+
+        /** Adds a single-choice input; the answer is the selected option id. */
+        public Builder choice(String key, Text label, List<Option> options, String initial) {
+            return add(new ChoiceField(key, label, options, initial));
         }
 
         public Builder onSubmit(Consumer<Map<String, String>> action) {
@@ -83,6 +170,24 @@ public final class Form {
                 throw new IllegalStateException("a form needs at least one field");
             }
             return new Form(this);
+        }
+
+        private Builder add(Field field) {
+            Objects.requireNonNull(field, "field");
+            for (Field existing : fields) {
+                if (existing.key().equals(field.key())) {
+                    throw new IllegalArgumentException("duplicate form field: " + field.key());
+                }
+            }
+            fields.add(field);
+            return this;
+        }
+    }
+
+    private static void validateKey(String key) {
+        Objects.requireNonNull(key, "key");
+        if (!KEY.matcher(key).matches()) {
+            throw new IllegalArgumentException("invalid form key: " + key);
         }
     }
 }

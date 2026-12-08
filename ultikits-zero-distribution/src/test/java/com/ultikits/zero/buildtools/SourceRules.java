@@ -333,7 +333,6 @@ public final class SourceRules {
     private static boolean isReflectionAllowed(String packageName) {
         return packageName.equals(ZERO + ".kernel.runtime.internal")
                 || packageName.startsWith(ZERO + ".kernel.runtime.internal.")
-                || packageName.equals(ZERO + ".game.data")
                 || packageName.equals(ZERO + ".platform")
                 || packageName.startsWith(ZERO + ".platform.");
     }

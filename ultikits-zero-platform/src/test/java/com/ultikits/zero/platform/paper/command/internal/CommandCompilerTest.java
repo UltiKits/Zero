@@ -13,6 +13,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 import org.bukkit.command.CommandSender;
+import org.bukkit.command.ConsoleCommandSender;
 import org.bukkit.entity.Player;
 import org.junit.jupiter.api.Test;
 
@@ -39,6 +40,33 @@ class CommandCompilerTest {
                         .orElseThrow();
         assertThat(buy.specs()).hasSize(2);
         assertThat(command.routes()).anyMatch(route -> route.path().isEmpty());
+    }
+
+    @Test
+    void unannotatedSenderTypesAreInferred() {
+        Diagnostics diagnostics = new Diagnostics();
+        CompiledCommand command =
+                compiler.compile(
+                        new InferredSenderCommand(),
+                        InferredSenderCommand.class,
+                        diagnostics,
+                        roots);
+
+        assertThat(diagnostics.all()).isEmpty();
+        assertThat(command.routes()).hasSize(3);
+        assertThat(command.routes())
+                .filteredOn(route -> route.path().equals("target"))
+                .singleElement()
+                .satisfies(route -> assertThat(route.specs()).hasSize(1));
+    }
+
+    @Test
+    void moreThanOneSenderIsRejected() {
+        Diagnostics diagnostics = new Diagnostics();
+        compiler.compile(
+                new DuplicateSenderCommand(), DuplicateSenderCommand.class, diagnostics, roots);
+
+        assertThat(codes(diagnostics)).contains(ErrorCode.DECLARATION_FAILED);
     }
 
     @Test
@@ -125,6 +153,26 @@ class CommandCompilerTest {
 
         @Subcommand("")
         public void root(@Sender CommandSender sender, CommandContext context) {}
+    }
+
+    @Command(name = "inferred")
+    static final class InferredSenderCommand {
+
+        @Subcommand("player")
+        public void player(Player player) {}
+
+        @Subcommand("console")
+        public void console(ConsoleCommandSender sender) {}
+
+        @Subcommand("target <target>")
+        public void target(CommandSender sender, @Arg("target") Player target) {}
+    }
+
+    @Command(name = "duplicate-sender")
+    static final class DuplicateSenderCommand {
+
+        @Subcommand("value")
+        public void value(@Sender CommandSender sender, Player player) {}
     }
 
     @Command(name = "duplicate")

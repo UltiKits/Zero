@@ -1,9 +1,14 @@
 package com.ultikits.zero;
 
 import com.ultikits.zero.bootstrap.internal.ZeroRuntime;
+import com.ultikits.zero.game.item.spi.ItemRenderer;
 import com.ultikits.zero.game.runtime.Scheduler;
 import com.ultikits.zero.game.text.Messages;
 import com.ultikits.zero.game.ui.UiService;
+import com.ultikits.zero.kernel.config.ConfigModel;
+import com.ultikits.zero.kernel.data.DataStore;
+import com.ultikits.zero.kernel.data.Entity;
+import com.ultikits.zero.kernel.data.Repository;
 import java.util.Objects;
 import java.util.logging.Logger;
 import org.bukkit.plugin.java.JavaPlugin;
@@ -44,9 +49,53 @@ public final class Zero {
         return runtime.scheduler();
     }
 
+    /**
+     * The bound configuration model for a {@code @ConfigFile} class discovered during activation.
+     * Prefer constructor injection inside components; this accessor exists for code that has no
+     * component to inject into. It is not a general service locator.
+     *
+     * @param type the configuration class annotated with {@code @ConfigFile}
+     * @param <T> the configuration type
+     * @return the bound model
+     * @since 0.2.0
+     */
+    public <T extends ConfigModel> T config(Class<T> type) {
+        return runtime.config(type);
+    }
+
+    /**
+     * The data store owned by this instance. It exposes {@link DataStore#transaction()} and {@link
+     * DataStore#flush()} for code that needs more than one repository. Do not close it directly;
+     * {@link #close()} owns the lifecycle.
+     *
+     * @return the data store
+     * @since 0.2.0
+     */
+    public DataStore dataStore() {
+        return runtime.dataStore();
+    }
+
+    /**
+     * The repository for an entity type. The table is opened and loaded on first access; its writes
+     * are flushed when this instance closes.
+     *
+     * @param type the entity class annotated with {@code @Table}
+     * @param <T> the entity type
+     * @param <ID> the identifier type
+     * @return the repository bound to this instance
+     */
+    public <T extends Entity<ID>, ID> Repository<T, ID> data(Class<T> type) {
+        return runtime.data(type);
+    }
+
     /** The message facade bound to this plugin. */
     public Messages messages() {
         return runtime.messages();
+    }
+
+    /** The item renderer owned by this instance. */
+    public ItemRenderer items() {
+        return runtime.itemRenderer();
     }
 
     /** The host plugin. */

@@ -62,6 +62,18 @@ class PaperSchedulerTest {
     }
 
     @Test
+    void closeCancelsOwnedTasksAndRejectsNewWork() {
+        TaskHandle later = scheduler.runLater(Ticks.of(5), () -> {});
+        TaskHandle repeating = scheduler.runAsyncRepeating(Ticks.of(1), Ticks.of(20), task -> {});
+        scheduler.close();
+
+        assertThat(later.isCancelled()).isTrue();
+        assertThat(repeating.isCancelled()).isTrue();
+        assertThatThrownBy(() -> scheduler.runLater(Ticks.of(1), () -> {}))
+                .isInstanceOf(com.ultikits.zero.kernel.runtime.ZeroException.class);
+    }
+
+    @Test
     void repeatingPeriodMustBePositive() {
         assertThatThrownBy(() -> scheduler.runRepeating(Ticks.zero(), Ticks.zero(), task -> {}))
                 .isInstanceOf(IllegalArgumentException.class);

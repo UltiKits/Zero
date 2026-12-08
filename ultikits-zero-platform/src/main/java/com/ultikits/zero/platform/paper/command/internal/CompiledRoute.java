@@ -6,6 +6,7 @@ import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 
@@ -17,6 +18,7 @@ final class CompiledRoute {
     private final String permission;
     private final String description;
     private final int cooldownSeconds;
+    private final boolean requireOp;
     private final boolean async;
     private final Method method;
     private final Object target;
@@ -24,6 +26,7 @@ final class CompiledRoute {
     private final List<ArgumentSpec> specs;
     private final int senderIndex;
     private final int contextIndex;
+    private final Class<?> senderType;
     private final int[] parameterToSpec;
     private final int literalCount;
 
@@ -33,6 +36,7 @@ final class CompiledRoute {
             String permission,
             String description,
             int cooldownSeconds,
+            boolean requireOp,
             boolean async,
             Method method,
             Object target,
@@ -40,6 +44,7 @@ final class CompiledRoute {
             List<ArgumentSpec> specs,
             int senderIndex,
             int contextIndex,
+            Class<?> senderType,
             int[] parameterToSpec,
             int literalCount) {
         this.path = path;
@@ -47,6 +52,7 @@ final class CompiledRoute {
         this.permission = permission;
         this.description = description;
         this.cooldownSeconds = cooldownSeconds;
+        this.requireOp = requireOp;
         this.async = async;
         this.method = method;
         this.target = target;
@@ -54,6 +60,7 @@ final class CompiledRoute {
         this.specs = List.copyOf(specs);
         this.senderIndex = senderIndex;
         this.contextIndex = contextIndex;
+        this.senderType = Objects.requireNonNull(senderType, "senderType");
         this.parameterToSpec = parameterToSpec.clone();
         this.literalCount = literalCount;
     }
@@ -78,6 +85,10 @@ final class CompiledRoute {
         return cooldownSeconds;
     }
 
+    boolean requireOp() {
+        return requireOp;
+    }
+
     boolean async() {
         return async;
     }
@@ -95,6 +106,12 @@ final class CompiledRoute {
     }
 
     boolean canSee(CommandSender sender) {
+        if (requireOp && !sender.isOp()) {
+            return false;
+        }
+        if (!senderType.isInstance(sender)) {
+            return false;
+        }
         return permission.isEmpty() || sender.hasPermission(permission);
     }
 
@@ -181,14 +198,12 @@ final class CompiledRoute {
 
     private Object bindSender(CommandSender sender, int index) {
         Class<?> type = method.getParameterTypes()[index];
-        if (type == Player.class) {
-            if (sender instanceof Player player) {
-                return player;
-            }
+        if (!type.isInstance(sender)) {
+            String expected = type == Player.class ? "a player" : type.getSimpleName() + " senders";
             throw new CommandFailure(
-                    ErrorCode.SENDER_MISMATCH, "This command can only be run by a player");
+                    ErrorCode.SENDER_MISMATCH, "This command can only be run by " + expected);
         }
-        return sender;
+        return type.cast(sender);
     }
 
     private static String describe(Throwable throwable) {

@@ -1,0 +1,24 @@
+spawn:
+  success: "<green>已传送至出生点。"
+
+demo:
+  welcome: "<green><player> 加入了演示服务器。"
+
+shop:
+  taken: "<green>已获得 <white><item></white>。"
+
+kit:
+  saved: "<green>已保存你手中的物品。"
+  empty: "<red>请先手持一件物品。"
+  given: "<green>已取回保存的物品。"
+  missing: "<red>你还没有保存过物品。"
+
+home:
+  saved: "<green>已保存home <white><name></white>。"
+  missing: "<red>不存在名为 <white><name></white> 的home。"
+  teleported: "<green>已传送至 <white><name></white>。"
+  world-missing: "<red>home <white><name></white> 所在的世界未加载。"
+  limit: "<red>最多只能保存 <white><max></white> 个home。"
+  list-header: "<gold>你有 <white><count></white> 个home："
+  list-line: "<gray> - <white><name></white>"
+  deleted: "<green>已删除home <white><name></white>。"

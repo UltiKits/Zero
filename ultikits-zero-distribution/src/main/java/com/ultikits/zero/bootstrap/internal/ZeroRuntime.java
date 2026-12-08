@@ -2,11 +2,18 @@ package com.ultikits.zero.bootstrap.internal;
 
 import com.ultikits.zero.Zero;
 import com.ultikits.zero.game.command.SuggestionProvider;
+import com.ultikits.zero.game.item.ItemMarker;
+import com.ultikits.zero.game.item.spi.ItemRenderer;
 import com.ultikits.zero.game.runtime.Scheduler;
+import com.ultikits.zero.game.text.LocaleResolver;
 import com.ultikits.zero.game.text.Messages;
 import com.ultikits.zero.game.ui.UiService;
 import com.ultikits.zero.kernel.command.ArgumentType;
+import com.ultikits.zero.kernel.config.ConfigFile;
 import com.ultikits.zero.kernel.config.ConfigModel;
+import com.ultikits.zero.kernel.data.DataStore;
+import com.ultikits.zero.kernel.data.Entity;
+import com.ultikits.zero.kernel.data.Repository;
 import com.ultikits.zero.kernel.runtime.Diagnostics;
 import com.ultikits.zero.kernel.runtime.ErrorCode;
 import com.ultikits.zero.kernel.runtime.ZeroException;
@@ -16,14 +23,17 @@ import com.ultikits.zero.kernel.runtime.internal.RegistrationLedger;
 import com.ultikits.zero.kernel.runtime.internal.ScheduledTasks;
 import com.ultikits.zero.kernel.runtime.spi.RuntimeBackend;
 import com.ultikits.zero.kernel.text.spi.TextBackend;
+import com.ultikits.zero.platform.data.json.internal.JsonDataStore;
 import com.ultikits.zero.platform.paper.command.internal.PaperCommandInstaller;
 import com.ultikits.zero.platform.paper.config.internal.YamlConfigBinder;
+import com.ultikits.zero.platform.paper.item.internal.MessagesItemRenderer;
 import com.ultikits.zero.platform.paper.runtime.internal.PaperRuntimeBackend;
 import com.ultikits.zero.platform.paper.runtime.internal.PaperScheduler;
 import com.ultikits.zero.platform.paper.text.internal.PaperTextBackend;
 import com.ultikits.zero.platform.paper.ui.internal.PaperUiBackend;
 import java.net.URISyntaxException;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -45,32 +55,47 @@ public final class ZeroRuntime {
     private final JavaPlugin plugin;
     private final List<String> scanPrefixes;
     private final String messagesDirectory;
+    private final String dataDirectory;
+    private final Duration dataFlushTimeout;
+    private final ItemRenderer configuredItemRenderer;
     private final Locale localeFallback;
+    private final LocaleResolver configuredLocaleResolver;
     private final Map<Class<?>, ArgumentType<?>> argumentTypes;
     private final Map<String, SuggestionProvider> suggestions;
     private final RuntimeBackend backend;
     private final Diagnostics diagnostics = new Diagnostics();
     private final RegistrationLedger ledger = new RegistrationLedger();
     private final ComponentScanner scanner = new ComponentScanner();
-    private final Scheduler scheduler;
+    private final PaperScheduler scheduler;
 
     private Messages messages;
     private UiService uiService;
+    private ItemRenderer itemRenderer;
+    private JsonDataStore dataStore;
     private Container container;
     private boolean running;
+    private boolean closing;
     private boolean closed;
 
     public ZeroRuntime(
             JavaPlugin plugin,
             List<String> scanPrefixes,
             String messagesDirectory,
+            String dataDirectory,
+            Duration dataFlushTimeout,
+            ItemRenderer configuredItemRenderer,
             Locale localeFallback,
+            LocaleResolver configuredLocaleResolver,
             Map<Class<?>, ArgumentType<?>> argumentTypes,
             Map<String, SuggestionProvider> suggestions) {
         this.plugin = Objects.requireNonNull(plugin, "plugin");
         this.scanPrefixes = List.copyOf(scanPrefixes);
         this.messagesDirectory = Objects.requireNonNull(messagesDirectory, "messagesDirectory");
+        this.dataDirectory = Objects.requireNonNull(dataDirectory, "dataDirectory");
+        this.dataFlushTimeout = Objects.requireNonNull(dataFlushTimeout, "dataFlushTimeout");
+        this.configuredItemRenderer = configuredItemRenderer;
         this.localeFallback = Objects.requireNonNull(localeFallback, "localeFallback");
+        this.configuredLocaleResolver = configuredLocaleResolver;
         this.argumentTypes = Map.copyOf(argumentTypes);
         this.suggestions = Map.copyOf(suggestions);
         this.backend = new PaperRuntimeBackend(plugin);
@@ -115,13 +140,30 @@ public final class ZeroRuntime {
             commands = commandClasses.size();
 
             container = new Container(componentClasses, diagnostics);
-            PaperUiBackend uiBackend = new PaperUiBackend(plugin, backend, scheduler);
-            uiService = new UiService(uiBackend);
-            ledger.add("ui", uiBackend::shutdown);
             PaperTextBackend textBackend = new PaperTextBackend(plugin.getLogger());
             Path catalogDirectory = plugin.getDataFolder().toPath().resolve(messagesDirectory);
-            messages = new Messages(namespace(), textBackend, localeFallback, catalogDirectory);
+            messages =
+                    new Messages(
+                            namespace(),
+                            textBackend,
+                            localeFallback,
+                            localeResolver(),
+                            catalogDirectory);
             messages.reload();
+            itemRenderer =
+                    configuredItemRenderer != null
+                            ? configuredItemRenderer
+                            : new MessagesItemRenderer(messages, ItemMarker.forPlugin(plugin));
+            PaperUiBackend uiBackend =
+                    new PaperUiBackend(plugin, backend, scheduler, messages, itemRenderer);
+            uiService = new UiService(uiBackend);
+            ledger.add("ui", uiBackend::shutdown);
+            dataStore =
+                    new JsonDataStore(
+                            plugin.getDataFolder().toPath().resolve(dataDirectory),
+                            scheduler,
+                            plugin.getLogger(),
+                            dataFlushTimeout);
 
             registerExternals(zero, textBackend);
             bindConfigs(configClasses);
@@ -170,6 +212,38 @@ public final class ZeroRuntime {
         return uiService;
     }
 
+    /** The item renderer owned by this runtime. */
+    public ItemRenderer itemRenderer() {
+        ensureOpen();
+        return itemRenderer;
+    }
+
+    /** The data store owned by this runtime. */
+    public DataStore dataStore() {
+        ensureOpen();
+        return dataStore;
+    }
+
+    /**
+     * The bound configuration model for a {@code @ConfigFile} class. This is not a general service
+     * locator: only configuration models discovered during activation can be resolved.
+     */
+    public <T extends ConfigModel> T config(Class<T> type) {
+        ensureOpen();
+        Objects.requireNonNull(type, "type");
+        if (!type.isAnnotationPresent(ConfigFile.class)) {
+            throw new IllegalArgumentException(
+                    type.getName() + " is not a @ConfigFile configuration model");
+        }
+        return container.get(type);
+    }
+
+    /** The repository for an entity type, opened lazily. */
+    public <T extends Entity<ID>, ID> Repository<T, ID> data(Class<T> type) {
+        ensureOpen();
+        return dataStore.repository(type);
+    }
+
     public Messages messages() {
         ensureOpen();
         return Objects.requireNonNull(messages, "messages have not been initialised");
@@ -188,7 +262,7 @@ public final class ZeroRuntime {
     }
 
     public void close() {
-        if (closed) {
+        if (closed || closing) {
             return;
         }
         if (!backend.isGlobalThread()) {
@@ -196,12 +270,18 @@ public final class ZeroRuntime {
                     ErrorCode.LIFECYCLE_OFF_THREAD,
                     "Zero.close() must be called from the server main thread");
         }
-        closed = true;
+        closing = true;
         running = false;
-        List<RegistrationLedger.Failure> ledgerFailures = ledger.closeAll();
-        List<Container.Failure> containerFailures =
-                container == null ? List.of() : container.close();
-        logFailures(ledgerFailures, containerFailures);
+        try {
+            List<RegistrationLedger.Failure> ledgerFailures = ledger.closeAll();
+            List<Container.Failure> containerFailures =
+                    container == null ? List.of() : container.close();
+            logFailures(ledgerFailures, containerFailures);
+            closeDataAndScheduler();
+        } finally {
+            closed = true;
+            closing = false;
+        }
     }
 
     private Path pluginLocation() {
@@ -253,7 +333,7 @@ public final class ZeroRuntime {
             commandInstances.add(container.create(commandClass));
         }
         PaperCommandInstaller installer =
-                new PaperCommandInstaller(plugin, scheduler, argumentTypes, suggestions);
+                new PaperCommandInstaller(plugin, scheduler, messages, argumentTypes, suggestions);
         int routes = installer.install(commandInstances);
         ledger.add("commands", installer::uninstallAll);
         return routes;
@@ -266,6 +346,8 @@ public final class ZeroRuntime {
         container.registerSingleton(Messages.class, messages);
         container.registerSingleton(UiService.class, uiService);
         container.registerSingleton(TextBackend.class, textBackend);
+        container.registerSingleton(DataStore.class, dataStore);
+        container.registerSingleton(ItemRenderer.class, itemRenderer);
         container.registerSingleton(Logger.class, plugin.getLogger());
         container.registerSingleton(Zero.class, zero);
     }
@@ -290,7 +372,18 @@ public final class ZeroRuntime {
         List<Container.Failure> containerFailures =
                 container == null ? List.of() : container.close();
         logFailures(ledgerFailures, containerFailures);
+        closeDataAndScheduler();
         closed = true;
+    }
+
+    private void closeDataAndScheduler() {
+        try {
+            if (dataStore != null) {
+                dataStore.close();
+            }
+        } finally {
+            scheduler.close();
+        }
     }
 
     private void logFailures(
@@ -316,6 +409,12 @@ public final class ZeroRuntime {
         if (closed) {
             throw new ZeroException(ErrorCode.LIFECYCLE_CLOSED, "Zero has been closed");
         }
+    }
+
+    private LocaleResolver localeResolver() {
+        return configuredLocaleResolver == null
+                ? LocaleResolver.playerLocale(localeFallback)
+                : configuredLocaleResolver;
     }
 
     private String namespace() {

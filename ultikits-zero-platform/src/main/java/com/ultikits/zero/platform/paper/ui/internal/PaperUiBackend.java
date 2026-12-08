@@ -1,32 +1,30 @@
 package com.ultikits.zero.platform.paper.ui.internal;
 
-import com.ultikits.zero.game.item.ItemSpec;
-import com.ultikits.zero.game.item.Items;
+import com.ultikits.zero.game.item.spi.ItemRenderer;
 import com.ultikits.zero.game.runtime.Scheduler;
+import com.ultikits.zero.game.text.Messages;
 import com.ultikits.zero.game.ui.Button;
+import com.ultikits.zero.game.ui.ClickKind;
 import com.ultikits.zero.game.ui.Confirm;
 import com.ultikits.zero.game.ui.Form;
 import com.ultikits.zero.game.ui.Menu;
 import com.ultikits.zero.game.ui.Notice;
 import com.ultikits.zero.game.ui.spi.UiBackend;
 import com.ultikits.zero.kernel.runtime.spi.RuntimeBackend;
-import com.ultikits.zero.kernel.text.Text;
-import io.papermc.paper.event.player.AsyncChatEvent;
-import java.util.LinkedHashMap;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.logging.Level;
 import net.kyori.adventure.text.Component;
-import net.kyori.adventure.text.minimessage.MiniMessage;
-import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.Bukkit;
-import org.bukkit.Material;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
+import org.bukkit.event.inventory.ClickType;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryCloseEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
@@ -35,50 +33,110 @@ import org.bukkit.inventory.InventoryHolder;
 import org.bukkit.plugin.java.JavaPlugin;
 
 /**
- * Paper backend for the UI slice: chest menus, confirmations, chat notices and chat-driven forms.
- * It registers one listener through the runtime port and removes it on shutdown.
+ * Paper backend for the UI slice: chest menus for {@link Menu}, Paper dialogs for {@link Notice},
+ * {@link Confirm} and {@link Form}, and one listener registered through the runtime port.
  */
 public final class PaperUiBackend implements UiBackend, Listener {
 
     private static final String PREFIX = "[UltiKits Zero] ";
-    private static final MiniMessage MINI_MESSAGE = MiniMessage.miniMessage();
 
     private final JavaPlugin plugin;
     private final RuntimeBackend backend;
     private final Scheduler scheduler;
+    private final Messages messages;
+    private final ItemRenderer itemRenderer;
+    private final DialogPresenter dialogs;
     private final Map<UUID, MenuHolder> menus = new ConcurrentHashMap<>();
-    private final Map<UUID, FormSession> forms = new ConcurrentHashMap<>();
+    private volatile boolean running = true;
 
-    public PaperUiBackend(JavaPlugin plugin, RuntimeBackend backend, Scheduler scheduler) {
+    public PaperUiBackend(
+            JavaPlugin plugin,
+            RuntimeBackend backend,
+            Scheduler scheduler,
+            Messages messages,
+            ItemRenderer itemRenderer) {
+        this(plugin, backend, scheduler, messages, itemRenderer, new PaperDialogPresenter());
+    }
+
+    PaperUiBackend(
+            JavaPlugin plugin,
+            RuntimeBackend backend,
+            Scheduler scheduler,
+            Messages messages,
+            ItemRenderer itemRenderer,
+            DialogPresenter dialogs) {
         this.plugin = Objects.requireNonNull(plugin, "plugin");
         this.backend = Objects.requireNonNull(backend, "backend");
         this.scheduler = Objects.requireNonNull(scheduler, "scheduler");
+        this.messages = Objects.requireNonNull(messages, "messages");
+        this.itemRenderer = Objects.requireNonNull(itemRenderer, "itemRenderer");
+        this.dialogs = Objects.requireNonNull(dialogs, "dialogs");
         backend.registerListener(this);
     }
 
     @Override
     public void open(Player player, Menu menu) {
+        openInternal(player, menu, true);
+    }
+
+    private void openInternal(Player player, Menu menu, boolean notifyOld) {
         Objects.requireNonNull(player, "player");
         Objects.requireNonNull(menu, "menu");
-        close(player);
-        MenuHolder holder = new MenuHolder(menu);
-        Inventory inventory = Bukkit.createInventory(holder, menu.size(), component(menu.title()));
+        closeSession(player, notifyOld);
+        MenuHolder holder = new MenuHolder(this, menu);
+        Inventory inventory =
+                Bukkit.createInventory(holder, menu.size(), messages.render(player, menu.title()));
         holder.inventory(inventory);
         for (int slot = 0; slot < menu.size(); slot++) {
             final int target = slot;
             menu.button(slot)
-                    .ifPresent(button -> inventory.setItem(target, Items.render(button.icon())));
+                    .ifPresent(
+                            button ->
+                                    inventory.setItem(
+                                            target, itemRenderer.render(button.icon(), player)));
         }
         player.openInventory(inventory);
         menus.put(player.getUniqueId(), holder);
     }
 
     @Override
-    public void close(Player player) {
+    public void update(Player player, Menu menu) {
         Objects.requireNonNull(player, "player");
-        forms.remove(player.getUniqueId());
-        if (menus.remove(player.getUniqueId()) != null && player.getOpenInventory() != null) {
-            player.closeInventory();
+        Objects.requireNonNull(menu, "menu");
+        MenuHolder holder = menus.get(player.getUniqueId());
+        if (holder == null || holder.menu().size() != menu.size()) {
+            openInternal(player, menu, false);
+            return;
+        }
+        holder.menu(menu);
+        Inventory inventory = holder.getInventory();
+        for (int slot = 0; slot < menu.size(); slot++) {
+            Button button = menu.button(slot).orElse(null);
+            if (button == null) {
+                inventory.clear(slot);
+            } else {
+                inventory.setItem(slot, itemRenderer.render(button.icon(), player));
+            }
+        }
+    }
+
+    @Override
+    public void close(Player player) {
+        closeSession(player, true);
+    }
+
+    private void closeSession(Player player, boolean notifyClose) {
+        Objects.requireNonNull(player, "player");
+        MenuHolder holder = menus.remove(player.getUniqueId());
+        if (holder != null && player.getOpenInventory() != null) {
+            Inventory open = player.getOpenInventory().getTopInventory();
+            if (open != null && open.getHolder() == holder) {
+                player.closeInventory();
+            }
+        }
+        dialogs.close(player);
+        if (holder != null && notifyClose) {
+            holder.notifyClose(player);
         }
     }
 
@@ -86,56 +144,81 @@ public final class PaperUiBackend implements UiBackend, Listener {
     public void notice(Player player, Notice notice) {
         Objects.requireNonNull(player, "player");
         Objects.requireNonNull(notice, "notice");
-        player.sendMessage(component(notice.text()));
+        if (!running) {
+            return;
+        }
+        dialogs.show(
+                player, UiDialog.notice(Component.empty(), messages.render(player, notice.text())));
     }
 
     @Override
     public void confirm(Player player, Confirm confirm) {
         Objects.requireNonNull(player, "player");
         Objects.requireNonNull(confirm, "confirm");
-        ItemSpec yes =
-                Items.builder(Material.LIME_CONCRETE)
-                        .name(confirm.confirmLabel())
-                        .lore(confirm.body())
-                        .build();
-        ItemSpec no =
-                Items.builder(Material.RED_CONCRETE)
-                        .name(confirm.cancelLabel())
-                        .lore(confirm.body())
-                        .build();
-        Menu menu =
-                Menu.builder(confirm.title(), 3)
-                        .button(11, Button.of(yes, value -> confirm.onConfirm().accept(value)))
-                        .button(15, Button.of(no, value -> confirm.onCancel().accept(value)))
-                        .build();
-        open(player, menu);
+        if (!running) {
+            return;
+        }
+        dialogs.show(
+                player,
+                UiDialog.confirm(
+                        messages.render(player, confirm.title()),
+                        messages.render(player, confirm.body()),
+                        messages.render(player, confirm.confirmLabel()),
+                        messages.render(player, confirm.cancelLabel()),
+                        () -> {
+                            if (!running) {
+                                return;
+                            }
+                            runSafely(() -> confirm.onConfirm().accept(player), "confirmation");
+                        },
+                        () -> {
+                            if (!running) {
+                                return;
+                            }
+                            runSafely(() -> confirm.onCancel().accept(player), "cancellation");
+                        }));
     }
 
     @Override
     public void form(Player player, Form form) {
         Objects.requireNonNull(player, "player");
         Objects.requireNonNull(form, "form");
-        close(player);
-        FormSession session = new FormSession(form);
-        forms.put(player.getUniqueId(), session);
-        player.sendMessage(component(form.title()));
-        prompt(player, session);
+        if (!running) {
+            return;
+        }
+        List<UiDialog.Field> fields = new ArrayList<>(form.fields().size());
+        for (Form.Field field : form.fields()) {
+            List<UiDialog.Option> options = List.of();
+            if (field instanceof Form.ChoiceField choice) {
+                List<UiDialog.Option> rendered = new ArrayList<>(choice.options().size());
+                for (Form.Option option : choice.options()) {
+                    rendered.add(
+                            new UiDialog.Option(
+                                    option.id(), messages.render(player, option.label())));
+                }
+                options = rendered;
+            }
+            fields.add(new UiDialog.Field(field, messages.render(player, field.label()), options));
+        }
+        dialogs.show(
+                player,
+                UiDialog.form(
+                        messages.render(player, form.title()),
+                        fields,
+                        answers -> {
+                            if (!running) {
+                                return;
+                            }
+                            runSafely(() -> form.onSubmit().accept(answers), "form");
+                        },
+                        () -> {},
+                        () -> form(player, form)));
     }
 
     @EventHandler(priority = EventPriority.LOWEST)
-    public void onChat(AsyncChatEvent event) {
-        UUID playerId = event.getPlayer().getUniqueId();
-        if (!forms.containsKey(playerId)) {
-            return;
-        }
-        event.setCancelled(true);
-        String input = PlainTextComponentSerializer.plainText().serialize(event.message());
-        scheduler.sync(() -> handleFormInput(playerId, input));
-    }
-
-    @EventHandler
     public void onInventoryClick(InventoryClickEvent event) {
-        if (!(event.getInventory().getHolder() instanceof MenuHolder holder)) {
+        if (!(event.getInventory().getHolder() instanceof MenuHolder holder)
+                || holder.owner() != this) {
             return;
         }
         event.setCancelled(true);
@@ -144,125 +227,104 @@ public final class PaperUiBackend implements UiBackend, Listener {
                 || !event.getClickedInventory().equals(event.getInventory())) {
             return;
         }
+        ClickKind kind = clickKind(event.getClick());
         holder.menu()
                 .button(event.getSlot())
                 .ifPresent(
                         button -> {
                             player.closeInventory();
-                            try {
-                                button.action().accept(player);
-                            } catch (RuntimeException failure) {
-                                plugin.getLogger()
-                                        .log(Level.WARNING, PREFIX + "UI action failed", failure);
-                            }
+                            runSafely(() -> button.click(player, kind), "menu action");
                         });
     }
 
     @EventHandler
     public void onInventoryClose(InventoryCloseEvent event) {
-        if (event.getInventory().getHolder() instanceof MenuHolder) {
-            menus.remove(event.getPlayer().getUniqueId());
+        if (event.getInventory().getHolder() instanceof MenuHolder holder
+                && holder.owner() == this
+                && event.getPlayer() instanceof Player player
+                && menus.remove(player.getUniqueId(), holder)) {
+            holder.notifyClose(player);
         }
     }
 
     @EventHandler
     public void onQuit(PlayerQuitEvent event) {
-        UUID playerId = event.getPlayer().getUniqueId();
-        menus.remove(playerId);
-        forms.remove(playerId);
+        MenuHolder holder = menus.remove(event.getPlayer().getUniqueId());
+        if (holder != null) {
+            holder.notifyClose(event.getPlayer());
+        }
+        dialogs.close(event.getPlayer());
     }
 
     /** Unregisters the listener and drops every session. */
     public void shutdown() {
+        running = false;
         backend.unregisterListener(this);
         menus.clear();
-        forms.clear();
     }
 
-    private void handleFormInput(UUID playerId, String input) {
-        Player player = Bukkit.getPlayer(playerId);
-        FormSession session = forms.get(playerId);
-        if (player == null || session == null) {
-            return;
-        }
-        Form.Field field = session.form().fields().get(session.index());
-        String value = input.trim();
-        if (field.required() && value.isEmpty()) {
-            player.sendMessage(Component.text("This field is required."));
-            prompt(player, session);
-            return;
-        }
-        session.answers().put(field.key(), value);
-        session.index(session.index() + 1);
-        if (session.index() >= session.form().fields().size()) {
-            forms.remove(playerId);
-            session.form().onSubmit().accept(Map.copyOf(session.answers()));
-            return;
-        }
-        prompt(player, session);
+    private static ClickKind clickKind(ClickType type) {
+        return switch (type) {
+            case LEFT -> ClickKind.LEFT;
+            case RIGHT -> ClickKind.RIGHT;
+            case SHIFT_LEFT -> ClickKind.SHIFT_LEFT;
+            case SHIFT_RIGHT -> ClickKind.SHIFT_RIGHT;
+            case MIDDLE -> ClickKind.MIDDLE;
+            case DOUBLE_CLICK -> ClickKind.DOUBLE_CLICK;
+            default -> ClickKind.OTHER;
+        };
     }
 
-    private void prompt(Player player, FormSession session) {
-        Form.Field field = session.form().fields().get(session.index());
-        player.sendMessage(component(field.label()).append(Component.text(": ")));
-    }
-
-    private static Component component(Text text) {
-        if (text.isKey()) {
-            return Component.text(text.key().orElseThrow().toString());
+    private void runSafely(Runnable action, String description) {
+        try {
+            action.run();
+        } catch (RuntimeException failure) {
+            plugin.getLogger()
+                    .log(Level.WARNING, PREFIX + "UI " + description + " failed", failure);
         }
-        return text.isParsed()
-                ? MINI_MESSAGE.deserialize(text.value())
-                : Component.text(text.value());
     }
 
     private static final class MenuHolder implements InventoryHolder {
 
-        private final Menu menu;
+        private final PaperUiBackend owner;
+        private Menu menu;
         private Inventory inventory;
+        private boolean closeNotified;
 
-        MenuHolder(Menu menu) {
+        private MenuHolder(PaperUiBackend owner, Menu menu) {
+            this.owner = owner;
             this.menu = menu;
         }
 
-        Menu menu() {
+        private PaperUiBackend owner() {
+            return owner;
+        }
+
+        private Menu menu() {
             return menu;
         }
 
-        void inventory(Inventory inventory) {
+        private void menu(Menu menu) {
+            this.menu = menu;
+        }
+
+        private void inventory(Inventory inventory) {
             this.inventory = inventory;
+        }
+
+        private void notifyClose(Player player) {
+            if (closeNotified) {
+                return;
+            }
+            closeNotified = true;
+            menu.onClose()
+                    .ifPresent(
+                            action -> owner.runSafely(() -> action.accept(player), "menu close"));
         }
 
         @Override
         public Inventory getInventory() {
             return inventory;
-        }
-    }
-
-    private static final class FormSession {
-
-        private final Form form;
-        private final Map<String, String> answers = new LinkedHashMap<>();
-        private int index;
-
-        FormSession(Form form) {
-            this.form = form;
-        }
-
-        Form form() {
-            return form;
-        }
-
-        Map<String, String> answers() {
-            return answers;
-        }
-
-        int index() {
-            return index;
-        }
-
-        void index(int index) {
-            this.index = index;
         }
     }
 }

@@ -2,9 +2,12 @@ package com.ultikits.zero;
 
 import com.ultikits.zero.bootstrap.internal.ZeroRuntime;
 import com.ultikits.zero.game.command.SuggestionProvider;
+import com.ultikits.zero.game.item.spi.ItemRenderer;
+import com.ultikits.zero.game.text.LocaleResolver;
 import com.ultikits.zero.kernel.command.ArgumentType;
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -36,6 +39,10 @@ public final class ZeroBuilder {
     private final Map<Class<?>, ArgumentType<?>> argumentTypes = new LinkedHashMap<>();
     private final Map<String, SuggestionProvider> suggestions = new LinkedHashMap<>();
     private String messagesDirectory = "messages";
+    private String dataDirectory = "data";
+    private Duration dataFlushTimeout = Duration.ofSeconds(5);
+    private ItemRenderer itemRenderer;
+    private LocaleResolver localeResolver;
     private Locale localeFallback = Locale.US;
     private boolean enabled;
 
@@ -84,6 +91,31 @@ public final class ZeroBuilder {
         return this;
     }
 
+    /** Sets the data directory relative to the plugin data folder; defaults to {@code data}. */
+    public ZeroBuilder data(String directory) {
+        this.dataDirectory = relativeDirectory(directory, "data directory");
+        return this;
+    }
+
+    /**
+     * Overrides the default item renderer. The renderer is injected into components and used by the
+     * Paper UI backend; the default resolves catalog keys through the plugin's messages.
+     */
+    public ZeroBuilder itemRenderer(ItemRenderer renderer) {
+        this.itemRenderer = Objects.requireNonNull(renderer, "renderer");
+        return this;
+    }
+
+    /** Sets how long {@code close()} waits for pending data writes; defaults to five seconds. */
+    public ZeroBuilder dataFlushTimeout(Duration timeout) {
+        Objects.requireNonNull(timeout, "timeout");
+        if (timeout.isZero() || timeout.isNegative()) {
+            throw new IllegalArgumentException("The data flush timeout must be positive");
+        }
+        this.dataFlushTimeout = timeout;
+        return this;
+    }
+
     /**
      * Sets the fallback locale used when the audience has no locale; defaults to {@link Locale#US}.
      */
@@ -92,10 +124,28 @@ public final class ZeroBuilder {
         return this;
     }
 
-    /** Registers a custom argument parser for a parameter type. */
+    /**
+     * Replaces the per-recipient locale resolver. The default reads the player's client locale and
+     * falls back to {@link #localeFallback(Locale)}; override it to store a language per player.
+     *
+     * @param resolver the resolver used for every message render
+     * @since 0.2.0
+     */
+    public ZeroBuilder localeResolver(LocaleResolver resolver) {
+        this.localeResolver = Objects.requireNonNull(resolver, "resolver");
+        return this;
+    }
+
+    /**
+     * Registers a custom argument parser for a parameter type. A type may be registered once;
+     * registering it again is a configuration error instead of silently replacing the parser.
+     */
     public <T> ZeroBuilder argument(Class<T> type, ArgumentType<T> parser) {
-        argumentTypes.put(
-                Objects.requireNonNull(type, "type"), Objects.requireNonNull(parser, "parser"));
+        Objects.requireNonNull(type, "type");
+        Objects.requireNonNull(parser, "parser");
+        if (argumentTypes.putIfAbsent(type, parser) != null) {
+            throw new IllegalArgumentException("Duplicate argument parser for " + type.getName());
+        }
         return this;
     }
 
@@ -106,8 +156,31 @@ public final class ZeroBuilder {
         if (!SUGGESTION_KEY.matcher(key).matches()) {
             throw new IllegalArgumentException("Invalid suggestion key: " + key);
         }
-        suggestions.put(key, provider);
+        if (suggestions.putIfAbsent(key, provider) != null) {
+            throw new IllegalArgumentException("Duplicate suggestion key: " + key);
+        }
         return this;
+    }
+
+    private static String relativeDirectory(String directory, String description) {
+        Objects.requireNonNull(directory, "directory");
+        Path path;
+        try {
+            path = Path.of(directory);
+        } catch (InvalidPathException exception) {
+            throw new IllegalArgumentException(
+                    "Invalid " + description + ": " + directory, exception);
+        }
+        Path normalized = path.normalize();
+        if (path.isAbsolute() || normalized.startsWith("..")) {
+            throw new IllegalArgumentException(
+                    "The " + description + " must stay inside the plugin data folder");
+        }
+        String value = normalized.toString().replace('\\', '/');
+        if (value.isBlank()) {
+            throw new IllegalArgumentException("The " + description + " must not be empty");
+        }
+        return value;
     }
 
     /**
@@ -128,7 +201,11 @@ public final class ZeroBuilder {
                         plugin,
                         List.copyOf(scanPrefixes),
                         messagesDirectory,
+                        dataDirectory,
+                        dataFlushTimeout,
+                        itemRenderer,
                         localeFallback,
+                        localeResolver,
                         Map.copyOf(argumentTypes),
                         Map.copyOf(suggestions));
         Zero zero = new Zero(runtime);

@@ -5,9 +5,8 @@
 严格分层、零依赖的 Paper 插件库：类型化命令、配置、消息、物品、数据、UI、调度与诊断，
 没有插件宿主、没有模块加载器、没有云连接。
 
-> **状态：M4 进行中（`0.1.0`）。** 容器、生命周期、入口 API、调度、类型化命令、YAML 配置、消息、富物品、
-> JSON 数据存储与 UI 菜单/表单已经实现并通过测试；`examples/zero-demo` 中的独立示例插件可以基于已发布产物构建。
-> 发布门禁与公共 API 冻结是后续工作；本页内容尚不构成已发布的契约。
+> **状态：`0.3.0`（M7 开发体验收尾）。** 容器、生命周期、类型化命令、YAML 配置、消息、富物品、异步 JSON
+> 数据存储、UI 菜单与 Paper Dialog 已实现并通过测试。`0.3.0` 仍为实验版本，1.0 前公共面仍可能调整。
 
 > 英文版 [README.md](README.md) 为准；中文版可能滞后，但必须标注。
 
@@ -30,7 +29,7 @@ UltiKits Zero 只取其中「日常 20%」，把它做成普通库：消费者�
 | **零运行期下载** | 库自身从不下载；只允许 Paper 的 library loader 在启用前解析 | `SourceRulesTest`、`ARCH-Z16` |
 | **零静默失败** | 声明错误在启用前聚合；运行期错误带 `ZERO-*` 码 | 错误码目录门禁、`GOV-Z03` |
 
-## M0 交付
+## 0.3.0 交付
 
 - **四个 Maven 模块、一个发布物。** `kernel`（classpath 上没有 Paper）、`game`（插件作者契约）、
   `platform`（唯一允许调用 Bukkit 的层）、`distribution`（组合根，发布为 `com.ultikits:UltiKits-Zero`）。
@@ -38,6 +37,18 @@ UltiKits Zero 只取其中「日常 20%」，把它做成普通库：消费者�
   Enforcer 禁止反向依赖。
 - **可执行门禁。** ArchUnit 层/切片规则、源码禁用 API 与包名扫描、POM scope 策略、flatten POM 与
   shaded JAR 断言、错误码与债务台账检查。
+- **可用的数据切片。** `Zero.data(Class)` 支持 `Entity<String>`/`Entity<Long>`、异步单写者 JSON
+  存储、索引、排序、分页、事务与关闭 flush。
+- **Paper Dialog 与本地化物品。** `Notice`/`Confirm`/`Form` 使用 Paper Dialog；物品支持受控数据组件
+  白名单与插件命名空间 marker。
+- **日常 20% 的 API 补齐。** 查询操作符与仓储批量方法、`Items` 物品栈编解码、可感知点击的菜单与
+  原地刷新、类型化对话框输入、逐接收者消息渲染与可注入的 locale 解析器；公共类型 61/100（ADR-0010）。
+- **声明与生命周期收尾。** 发送者参数类型直接表达玩家/控制台目标（`Player`、`ConsoleCommandSender`、
+  `CommandSender`），`@Sender` 可省略；帮助与补全过滤当前发送者不可达的路由；同步命令异常记录
+  `ZERO-1106` 并回执发送者。
+- **开发体验收尾。** `Text.of(key, args...)` 把参数带入物品快照；配置聚合全部字段错误并支持类型化
+  `List`/`Set`；事务可以首次打开新表；菜单支持一次性的 `onClose`；`ItemSpec.toBuilder` 派生修改；
+  `ZeroPlugin` 回调失败不会泄漏运行中的实例。
 - **门禁自测。** 每条架构/源码规则都有违规夹具证明其确实会触发，空仓库无法让门禁「空转通过」。
 - **CI 与评审模板。** JDK 25 上 `./mvnw -B -ntp clean verify`、独立 kernel lane、结构报告、PR 清单与 issue 表单。
 
@@ -45,12 +56,14 @@ UltiKits Zero 只取其中「日常 20%」，把它做成普通库：消费者�
 
 | 里程碑 | 范围 |
 | --- | --- |
-| **M0**（当前） | 治理、四模块骨架、门禁、CI |
-| M1 | kernel runtime（容器、生命周期、台账、诊断、扫描器）、`Zero`/`ZeroBuilder`/`ZeroPlugin`、示例插件、第一条命令/配置/消息 —— **完成** |
+| **M0** | 治理、四模块骨架、门禁、CI —— **完成** |
+| M1 | kernel runtime、入口 API、示例插件 —— **完成** |
 | M2 | 命令、配置、文本切片 —— **完成** |
-| M3 | 物品与 JSON 数据存储 |
-| M4 | 箱子 UI、Dialog、调度与事件扫描 |
-| M5 | 重定位与 `libraries` IT、基准、文档、`0.1.0` 发布门禁 |
+| M3 | 物品与 JSON 数据存储 —— **0.1.0 完成，0.2.0 加固** |
+| M4 | 箱子 UI、Dialog、调度与事件扫描 —— **0.2.0 完成** |
+| M5 | 重定位、`libraries`、基准、文档、`0.1.0` 发布门禁 —— **0.2.0 完成** |
+| M6 | 数据/UI 加固、真实服务器与发布门禁、`0.2.0` —— **完成** |
+| **M7**（当前） | API/开发体验收尾与 `0.3.0` 发布 |
 
 ## 从源码构建
 
@@ -65,7 +78,7 @@ export JAVA_HOME=/path/to/jdk-25          # Windows: set JAVA_HOME=...
 ```
 
 `verify` 会生成 `ultikits-zero-distribution/target/structure-report.md` 与 `structure-report.json`。
-shaded 产物位于 `ultikits-zero-distribution/target/UltiKits-Zero-0.1.0.jar`。
+shaded 产物位于 `ultikits-zero-distribution/target/UltiKits-Zero-0.3.0.jar`。
 
 构建必须在 JDK 25 上运行：Enforcer 会以明确信息拒绝其他 JVM，因为格式门禁与 Paper 基线是绑定固定的。
 
@@ -92,7 +105,7 @@ Shade 进插件：
 <dependency>
   <groupId>com.ultikits</groupId>
   <artifactId>UltiKits-Zero</artifactId>
-  <version>0.1.0</version>
+  <version>0.3.0</version>
 </dependency>
 ```
 
@@ -102,9 +115,9 @@ Shade 进插件：
 name: MyPlugin
 main: com.example.myplugin.MyPlugin
 version: '1.0.0'
-api-version: '26.3'
+api-version: '1.21'
 libraries:
-  - com.ultikits:UltiKits-Zero:0.1.0
+  - com.ultikits:UltiKits-Zero:0.3.0
 ```
 
 `paper-plugin.yml` 通过 `PluginLoader` 也能做到；见设计文档 §2.4。支持范围只有 Paper 26.3 / Java 25；
@@ -112,11 +125,15 @@ Spigot 与 Folia 是明确的非目标。
 
 ## 治理
 
+- [快速开始](docs/quickstart.md)
+- [Cookbook](docs/cookbook.md)
+- [从 UltiTools 迁移](docs/migration/ultitools.md)
 - [设计文档](docs/ultikits-zero-design.md)
 - [PROJECT.md](PROJECT.md)
 - [COMPATIBILITY.md](COMPATIBILITY.md)
 - [ADR 索引](docs/adr/README.md)
 - [规则目录](docs/architecture/rules.md)
+- [UltiTools 缺口审计](docs/architecture/ultitools-gap-audit.md)
 - [错误码](docs/error-codes/README.md)
 
 ## 许可证

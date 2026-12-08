@@ -19,10 +19,35 @@ public final class UiService {
         this.backend = Objects.requireNonNull(backend, "backend");
     }
 
+    /**
+     * Opens a menu. Replacing an already open menu of this backend ends the old session and invokes
+     * its {@link Menu#onClose()} action before opening the new one.
+     *
+     * @param player the viewer
+     * @param menu the menu to open
+     */
     public void open(Player player, Menu menu) {
         backend.open(player, menu);
     }
 
+    /**
+     * Re-renders the menu the player currently has open, without closing it. The viewer sees the
+     * new buttons in place; a different row count or no open menu falls back to {@link
+     * #open(Player, Menu)}, and the inventory title cannot change without reopening.
+     *
+     * @param player the viewer
+     * @param menu the new menu contents
+     * @since 0.2.0
+     */
+    public void update(Player player, Menu menu) {
+        backend.update(player, menu);
+    }
+
+    /**
+     * Closes the player's menu session and invokes its {@link Menu#onClose()} action once.
+     *
+     * @param player the viewer
+     */
     public void close(Player player) {
         backend.close(player);
     }

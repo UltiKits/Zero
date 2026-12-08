@@ -1,6 +1,7 @@
 package com.ultikits.zero.game.item.spi;
 
 import com.ultikits.zero.game.item.ItemSpec;
+import net.kyori.adventure.audience.Audience;
 import org.bukkit.inventory.ItemStack;
 
 /**
@@ -17,4 +18,12 @@ public interface ItemRenderer {
 
     /** Renders the spec; the returned stack must be non-null. */
     ItemStack render(ItemSpec spec);
+
+    /**
+     * Renders the spec for a viewer. The default implementation ignores the viewer; localized
+     * renderers override it to resolve catalog keys for the viewer's locale.
+     */
+    default ItemStack render(ItemSpec spec, Audience viewer) {
+        return render(spec);
+    }
 }

@@ -2,11 +2,14 @@ package com.ultikits.zero.platform.paper.command.internal;
 
 import com.ultikits.zero.game.command.SuggestionProvider;
 import com.ultikits.zero.game.runtime.Scheduler;
+import com.ultikits.zero.game.text.Messages;
 import com.ultikits.zero.kernel.command.ArgumentType;
 import com.ultikits.zero.kernel.runtime.Diagnostics;
 import com.ultikits.zero.kernel.runtime.ErrorCode;
 import com.ultikits.zero.kernel.runtime.ZeroException;
 import com.ultikits.zero.kernel.runtime.spi.TaskHandle;
+import com.ultikits.zero.kernel.text.Arg;
+import com.ultikits.zero.kernel.text.Text;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.LinkedHashSet;
@@ -17,7 +20,6 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.logging.Level;
-import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.World;
@@ -37,6 +39,7 @@ public final class PaperCommandInstaller {
 
     private final JavaPlugin plugin;
     private final Scheduler scheduler;
+    private final Messages messages;
     private final CommandCompiler compiler;
     private final Map<String, SuggestionProvider> suggestions;
     private final List<ZeroCommand> installed = new ArrayList<>();
@@ -47,10 +50,12 @@ public final class PaperCommandInstaller {
     public PaperCommandInstaller(
             JavaPlugin plugin,
             Scheduler scheduler,
+            Messages messages,
             Map<Class<?>, ArgumentType<?>> customTypes,
             Map<String, SuggestionProvider> suggestions) {
         this.plugin = plugin;
         this.scheduler = scheduler;
+        this.messages = messages;
         this.compiler = new CommandCompiler(customTypes, suggestions);
         this.suggestions = Map.copyOf(suggestions);
     }
@@ -90,17 +95,26 @@ public final class PaperCommandInstaller {
         diagnostics.throwIfAny();
 
         int routes = 0;
-        for (CompiledCommand command : compiled) {
-            ZeroCommand zeroCommand = new ZeroCommand(command, this);
-            zeroCommand.setDescription(command.description());
-            zeroCommand.setAliases(command.aliases());
-            if (!commandMap.register(fallback, zeroCommand)) {
-                throw new ZeroException(
-                        ErrorCode.DUPLICATE_ROUTE,
-                        "the command map rejected the root '" + command.name() + "'");
+        try {
+            for (CompiledCommand command : compiled) {
+                ZeroCommand zeroCommand = new ZeroCommand(command, this);
+                zeroCommand.setDescription(command.description());
+                zeroCommand.setAliases(command.aliases());
+                if (!commandMap.register(fallback, zeroCommand)) {
+                    throw new ZeroException(
+                            ErrorCode.DUPLICATE_ROUTE,
+                            "the command map rejected the root '" + command.name() + "'");
+                }
+                installed.add(zeroCommand);
+                routes += command.routeCount();
             }
-            installed.add(zeroCommand);
-            routes += command.routeCount();
+        } catch (RuntimeException failure) {
+            for (ZeroCommand command : installed) {
+                command.disable();
+                command.unregister(commandMap);
+            }
+            installed.clear();
+            throw failure;
         }
         return routes;
     }
@@ -123,11 +137,17 @@ public final class PaperCommandInstaller {
     boolean execute(CompiledCommand command, CommandSender sender, String label, String[] args) {
         List<String> raw = List.of(args);
         boolean hasRootRoute = command.routes().stream().anyMatch(route -> route.path().isEmpty());
+        boolean hasExplicitHelp =
+                command.routes().stream()
+                        .anyMatch(
+                                route ->
+                                        route.path().equals("help")
+                                                || route.path().startsWith("help "));
         if (raw.isEmpty() && !hasRootRoute) {
             sendHelp(command, sender);
             return true;
         }
-        if (raw.size() == 1 && raw.get(0).equalsIgnoreCase("help")) {
+        if (!hasExplicitHelp && raw.size() == 1 && raw.get(0).equalsIgnoreCase("help")) {
             sendHelp(command, sender);
             return true;
         }
@@ -148,9 +168,6 @@ public final class PaperCommandInstaller {
         if (!checkAccess(command, route, sender)) {
             return true;
         }
-        if (!checkCooldown(command, route, sender)) {
-            return true;
-        }
 
         Object[] arguments;
         try {
@@ -160,23 +177,37 @@ public final class PaperCommandInstaller {
             feedback(sender, failure);
             return true;
         }
+        // The cooldown is stamped only after the arguments bind, so a malformed invocation never
+        // locks the sender out of the route.
+        if (!checkCooldown(command, route, sender)) {
+            return true;
+        }
 
         Runnable action =
                 () -> {
                     try {
                         route.invoke(arguments);
-                    } catch (CommandFailure failure) {
-                        logFailure(failure);
+                    } catch (RuntimeException failure) {
+                        CommandFailure reported =
+                                failure instanceof CommandFailure commandFailure
+                                        ? commandFailure
+                                        : new CommandFailure(
+                                                ErrorCode.COMMAND_EXECUTION_FAILED,
+                                                "Command method failed: "
+                                                        + failure.getClass().getSimpleName(),
+                                                failure);
+                        logFailure(reported);
                         if (route.async()) {
-                            scheduler.sync(() -> feedback(sender, failure));
+                            scheduler.sync(() -> feedback(sender, reported));
                         } else {
-                            feedback(sender, failure);
+                            feedback(sender, reported);
                         }
                     }
                 };
 
         if (route.async()) {
-            sender.sendMessage(Component.text("Processing..."));
+            messages.sendOrDefault(
+                    sender, messages.key("command.processing"), Text.plain("Processing..."));
             AtomicReference<TaskHandle> reference = new AtomicReference<>();
             TaskHandle handle =
                     scheduler.runAsync(
@@ -204,7 +235,7 @@ public final class PaperCommandInstaller {
         int current = args.length - 1;
 
         for (CompiledRoute route : command.routes()) {
-            if (!route.canSee(sender)) {
+            if (!command.canSee(route, sender)) {
                 continue;
             }
             List<CompiledRoute.Segment> segments = route.segments();
@@ -292,7 +323,7 @@ public final class PaperCommandInstaller {
 
     private boolean checkAccess(
             CompiledCommand command, CompiledRoute route, CommandSender sender) {
-        if (command.requireOp() && !sender.isOp()) {
+        if ((command.requireOp() || route.requireOp()) && !sender.isOp()) {
             feedback(
                     sender,
                     new CommandFailure(ErrorCode.PERMISSION_DENIED, "You must be an operator"));
@@ -321,11 +352,12 @@ public final class PaperCommandInstaller {
         if (last != null) {
             long remaining = route.cooldownSeconds() * 1000L - (now - last);
             if (remaining > 0) {
-                sender.sendMessage(
-                        Component.text(
-                                "Wait "
-                                        + ((remaining + 999) / 1000)
-                                        + "s before using this again."));
+                long seconds = (remaining + 999) / 1000;
+                messages.sendOrDefault(
+                        sender,
+                        messages.key("command.cooldown"),
+                        Text.plain("Wait " + seconds + "s before using this again."),
+                        Arg.number("seconds", seconds));
                 return false;
             }
         }
@@ -338,24 +370,43 @@ public final class PaperCommandInstaller {
                 command.description().isBlank()
                         ? "/" + command.name()
                         : "/" + command.name() + " - " + command.description();
-        sender.sendMessage(Component.text(root));
+        messages.sendOrDefault(
+                sender,
+                messages.key("command.help.header"),
+                Text.plain(root),
+                Arg.string("command", command.name()),
+                Arg.string("description", command.description()));
         int visible = 0;
         for (CompiledRoute route : command.routes()) {
-            if (!route.canSee(sender)) {
+            if (!command.canSee(route, sender)) {
                 continue;
             }
             visible++;
             String usage = route.usage().isBlank() ? "" : " " + route.usage();
             String description = route.description().isBlank() ? "" : " - " + route.description();
-            sender.sendMessage(Component.text("  /" + command.name() + usage + description));
+            messages.sendOrDefault(
+                    sender,
+                    messages.key("command.help.line"),
+                    Text.plain("  /" + command.name() + usage + description),
+                    Arg.string("command", command.name()),
+                    Arg.string("usage", route.usage()),
+                    Arg.string("description", route.description()));
         }
         if (visible == 0) {
-            sender.sendMessage(Component.text("  No accessible subcommands."));
+            messages.sendOrDefault(
+                    sender,
+                    messages.key("command.help.none"),
+                    Text.plain("  No accessible subcommands."));
         }
     }
 
     private void feedback(CommandSender sender, CommandFailure failure) {
-        sender.sendMessage(Component.text(failure.code().tag() + " " + failure.getMessage()));
+        messages.sendOrDefault(
+                sender,
+                messages.key("command.error"),
+                Text.plain(failure.code().tag() + " " + failure.getMessage()),
+                Arg.string("code", failure.code().code()),
+                Arg.string("message", failure.getMessage()));
     }
 
     private void logFailure(CommandFailure failure) {

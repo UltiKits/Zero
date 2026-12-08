@@ -28,7 +28,7 @@
    - `org.bukkit.Location`、`org.bukkit.World`、`org.bukkit.entity.Entity`
    - `net.kyori.adventure.text.Component`
    - `net.kyori.adventure.audience.Audience`
-   - `org.bukkit.Material`、`org.bukkit.NamespacedKey`、`io.papermc.paper.datacomponent.DataComponentType`
+   - `org.bukkit.Material`、`org.bukkit.NamespacedKey`、`org.bukkit.plugin.Plugin`（仅 `ItemMarker.forPlugin`）、`io.papermc.paper.datacomponent.DataComponentType`
 3. `org.bukkit.plugin.Plugin`/`JavaPlugin` 只允许出现在 `entry`（`Zero`、`ZeroBuilder`、`ZeroPlugin`）。
 4. 以下类型**永不**进入公开签名，只能留在 `platform.*.internal`：
    `Inventory`、`InventoryView`、`ItemMeta`、`ConfigurationSection`、`YamlConfiguration`、

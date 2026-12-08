@@ -1,13 +1,13 @@
 # Rule inventory and checker status
 
-Status: living document. Baseline: `0.1.0` (M0). Owner: architecture owner. Review: every
+Status: living document. Baseline: `0.3.0` (M7). Owner: architecture owner. Review: every
 rule change and every release.
 
 This page is the single source of truth for **which rules are executable today**. The design
 document states the intended rule set; this page states what the build actually enforces, so a rule
 that is still planned cannot be mistaken for a green check.
 
-The rule budget is 20. Adding a rule requires an ADR, a checker, and a green current tree in the same
+The rule budget is 26. Adding a rule requires an ADR, a checker, and a green current tree in the same
 pull request; there is no "rule plus baseline" path.
 
 ## 1. Rule status
@@ -23,27 +23,27 @@ yet.
 | `ARCH-Z03` | Cross-slice imports go through contract packages; no `.internal` leakage | ArchUnit | `ArchitectureTest#internalPackagesDoNotLeakAcrossSlices` | implemented; `bootstrap` is exempt as the composition root (ADR-0006) |
 | `ARCH-Z04` | Slices are free of cycles | ArchUnit `SlicesRuleDefinition` | `ArchitectureTest#slicesAreFreeOfCycles` | implemented |
 | `ARCH-Z05` | `Bukkit.*` only in `platform` and `bootstrap` | ArchUnit | `ArchitectureTest#bukkitEntryPointIsOnlyUsedInPlatformOrBootstrap` | implemented |
-| `ARCH-Z06` | No static mutable registries; `ThreadLocal` cleaned or absent | source scan | `SourceRulesTest` | partial: `ThreadLocal` is banned outright and static mutable fields are scanned; the two-instance/unload test is M1 |
-| `ARCH-Z07` | Every public type has an API-index entry, status, `@since`, javadoc | generated API index + Javadoc scan | `ApiIndexTest` | implemented at 59/60 types; the committed `compatibility/api-index.json` must match the sources |
-| `ARCH-Z08` | `.internal` types never appear in stable/provisional signatures | bytecode/signature scan | none yet | deferred to M1 with the API index |
-| `ARCH-Z09` | Platform types stay inside the controlled list; no CraftBukkit/NMS reflection | ArchUnit + source scan | `ArchitectureTest`, `SourceRulesTest` | partial: kernel purity, `platform.data` purity and `setAccessible` (container, platform adapters and the data binder) are executable; the signature allowlist needs the API index |
-| `ARCH-Z10` | No package-name literals, relative resource paths or `ServiceLoader`; resources use absolute paths | source scan + relocation IT | `SourceRulesTest`, `RelocationIT` | implemented: the JAR contains only `com/ultikits/zero` classes |
+| `ARCH-Z06` | No static mutable registries; `ThreadLocal` cleaned or absent | source scan + two-instance tests | `SourceRulesTest`, `PaperUiBackendTest` | partial: `ThreadLocal` and static mutable fields are scanned; UI double-instance dispatch is covered, the full classloader/unload test remains open |
+| `ARCH-Z07` | Every public type has an API-index entry, status, `@since`, javadoc | generated API index + Javadoc scan | `ApiIndexTest` | implemented at 61/100 types; the committed `compatibility/api-index.json` must match the sources |
+| `ARCH-Z08` | `.internal` types never appear in stable/provisional signatures | bytecode/signature scan | none yet | deferred; `PlatformTypeAllowlistTest` covers external platform types, not internal leakage |
+| `ARCH-Z09` | Platform types stay inside the controlled list; no CraftBukkit/NMS reflection | ArchUnit + signature scan + source scan | `ArchitectureTest`, `SourceRulesTest`, `PlatformTypeAllowlistTest` | implemented: kernel purity, `platform.data` purity, the public-signature allowlist and `setAccessible` (container, platform adapters) are executable |
+| `ARCH-Z10` | No package-name literals, relative resource paths or `ServiceLoader`; resources use absolute paths | source scan + relocation IT | `SourceRulesTest`, `RelocationIT` | implemented: the JAR contains only `com/ultikits/zero` classes and the `relocation` profile loads a relocated JAR |
 | `ARCH-Z11` | Published POM has no dependencies; only Paper/Adventure appear as `provided`; no agent | Enforcer + POM/JAR tests | `pom.xml`, `DependencyPolicyTest`, `PublishArtifactIT` | implemented |
 | `ARCH-Z12` | Banned package names; every contract package has `package-info.java` | source scan + policy test | `SourceRulesTest`, `RepositoryPolicyTest` | implemented |
-| `ARCH-Z13` | File ≤ 600 lines; public method budget ≤ 20/30 | source scan | `SourceRulesTest` | partial: file length is checked; the method budget is M1 |
-| `ARCH-Z14` | Every registration goes through the registration ledger | ledger + tests | `RegistrationLedgerTest`, `ZeroIntegrationTest` | implemented for commands, listeners and tasks; UI sessions register through the same ledger in M4 |
-| `ARCH-Z15` | `kernel` tests load no Paper; every slice has a server-free test | module classpath + CI | `KernelLaneTest`, `CommandCompilerTest`, `PaperTextBackendTest`, `PaperSchedulerTest`, `ItemsTest`, `DataStoreTest`, `UiIntegrationTest`, `ZeroIntegrationTest` | partial: every implemented slice has a lane; UI tests need MockBukkit because the port returns Bukkit types |
+| `ARCH-Z13` | File ≤ 600 lines; public method budget ≤ 20/30 | source scan | `SourceRulesTest` | partial: file length is checked; the method budget remains deferred |
+| `ARCH-Z14` | Every registration goes through the registration ledger | ledger + tests | `RegistrationLedgerTest`, `ZeroIntegrationTest` | implemented for commands, listeners, tasks and UI shutdown |
+| `ARCH-Z15` | `kernel` tests load no Paper; every slice has a server-free test | module classpath + CI | `KernelLaneTest`, `CommandCompilerTest`, `PaperTextBackendTest`, `PaperSchedulerTest`, `ItemsTest`, `DataStoreTest`, `YamlConfigBinderTest`, `PaperUiBackendTest`, `UiIntegrationTest`, `ZeroIntegrationTest` | implemented: every implemented slice has a module-local or MockBukkit lane; the kernel lane has no Paper |
 | `ARCH-Z19` | Rich items keep a stable marker and a JSON snapshot; rendering is reversible | item tests | `ItemsTest` | implemented |
 | `ARCH-Z20` | Data declarations are validated, corrupt files quarantined and writes atomic | data tests | `DataStoreTest` | implemented |
-| `ARCH-Z21` | UI clicks are cancelled, sessions are removed on quit and forms collect required fields | UI tests | `UiIntegrationTest` | implemented; forms use the Paper chat event |
+| `ARCH-Z21` | UI clicks are cancelled, sessions are removed on quit and forms collect required fields | UI tests | `PaperUiBackendTest`, `UiIntegrationTest` | implemented; forms use Paper dialogs |
 | `ARCH-Z17` | Command declarations are validated before registration; duplicate roots are rejected | compiler + tests | `CommandCompilerTest`, `ZeroIntegrationTest` | implemented |
-| `ARCH-Z18` | Configuration validates before mutation; missing keys are written with comments and unknown keys survive | binder + tests | `ZeroIntegrationTest` | implemented; the dedicated binder tests expand in M5 |
-| `GOV-Z05` | Release, Javadoc and coverage gates run on every tag and on `main` | CI + release workflow | `pom.xml`, `.github/workflows/release.yml` | implemented |
+| `ARCH-Z18` | Configuration validates before mutation; missing keys are written with comments and unknown keys survive | binder + tests | `YamlConfigBinderTest`, `ZeroIntegrationTest` | implemented |
+| `GOV-Z05` | Release, Javadoc and coverage gates run on every tag and on `main` | CI + release workflow | `pom.xml`, `.github/workflows/release.yml` | partial: Javadoc and the 70% coverage threshold run; the real-server gate remains local/manual |
 | `ARCH-Z16` | No runtime download, `System.exit`, global executor or external process | source scan | `SourceRulesTest` | implemented |
-| `GOV-Z01` | Structural changes have an ADR with resolvable references | review process | PR template | partial: the process is documented; the automated reference check is M1 |
-| `GOV-Z02` | API index, deprecation ledger, migration table and changelog stay consistent | consistency test | none yet | deferred with the API index |
+| `GOV-Z01` | Structural changes have an ADR with resolvable references | review process + workflow | `.github/workflows/adr-check.yml` | implemented: the workflow resolves `ADR-NNNN` references in the PR body |
+| `GOV-Z02` | API index, deprecation ledger, migration table and changelog stay consistent | consistency test | `DocumentationConsistencyTest` | implemented for the version/ADR/migration facts; the full deprecation-ledger check remains a release review step |
 | `GOV-Z03` | Error codes are unique, in a declared segment and catalogued | policy test | `RepositoryPolicyTest#errorCodeCatalogIsConsistent` | implemented |
-| `GOV-Z04` | PR and release checklists and changelog stay in sync; release tags are signed | CI + release workflow | `.github/workflows/release.yml`, `docs/releases/` | partial: the tag-driven release workflow is live; signing remains an operator step |
+| `GOV-Z04` | PR and release checklists and changelog stay in sync; release tags are signed | CI + release workflow | `.github/workflows/release.yml`, `docs/releases/` | implemented: the release workflow is version-agnostic and signs through the `release` profile when secrets are present |
 
 ## 2. Gate locations
 
@@ -69,15 +69,15 @@ exception never crosses a major version and never covers a whole package or slic
 
 ## 4. Deferred work
 
-The M0 skeleton intentionally defers items that need production types or external servers:
-
-1. The `platformTypes` allowlist and signature scan (`ARCH-Z08`, `ARCH-Z09` remainder).
-2. Registration ledger and its source scan (`ARCH-Z14`).
-3. Double-instance and classloader-unload tests (`ARCH-Z06`).
-4. Public method budget enforcement (`ARCH-Z13` remainder).
-5. Relocation and `plugin.yml libraries` integration tests (`ARCH-Z10` remainder).
-6. Japicmp and coverage thresholds (release gate).
-7. ADR reference resolution and release automation (`GOV-Z01`, `GOV-Z04` remainder).
+1. `.internal` signature leakage (`ARCH-Z08`) still needs a bytecode/signature scan.
+2. Public method budget enforcement (`ARCH-Z13` remainder).
+3. Full classloader/unload double-instance test (`ARCH-Z06` remainder).
+4. `plugin.yml libraries` and `paper-plugin.yml loader` real-server runs (`ARCH-Z10` remainder);
+   the relocation smoke now loads a relocated JAR and the real-server script is wired to
+   `PAPER_DOWNLOAD_URL`.
+5. Japicmp report-only comparison for 0.x releases.
+6. A real-client UI interaction test; the dialog presenter is fake-tested and the release UAT covers
+   the live path.
 
 None of these may be marked implemented in a pull request description until its checker exists and
 fails on a fixture.
@@ -94,7 +94,5 @@ fails on a fixture.
 
 ## 6. Current exception
 
-`archRule.failOnEmptyShould=false` in
-`ultikits-zero-distribution/src/test/resources/archunit.properties` keeps the empty M0 skeleton
-buildable. It is recorded as `DEBT-Z001` and expires at `0.2.0`. Every rule is nevertheless proven
-non-vacuous by its self-test, so the override does not hide a broken checker.
+The M0 `archRule.failOnEmptyShould=false` override and `DEBT-Z001` were removed in `0.2.0`; every
+rule is proven non-vacuous by its self-test and the current tree passes without the override.

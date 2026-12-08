@@ -1,6 +1,6 @@
 # Documentation map
 
-Status: living index. Baseline: `0.1.0` (M5). Owner: docs owner. Review: every release and
+Status: living index. Baseline: `0.3.0` (M7). Owner: docs owner. Review: every release and
 whenever a document moves.
 
 This directory holds the reviewable design and decision records. Everything here is tracked; unlike
@@ -17,7 +17,12 @@ the parent UltiTools repository, there is no local-only portion of `docs/`.
 | [`ultikits-zero-design.md`](ultikits-zero-design.md) | maintainers | product intent, layers, slices, API draft, milestones | design decision | architecture owner |
 | [`adr/`](adr/README.md) | maintainers | one structural decision per record | new structural decision | decision owner |
 | [`architecture/owners.md`](architecture/owners.md) | maintainers, reviewers | slice ownership and review routing | owner change | maintainer |
-| [`architecture/rules.md`](architecture/rules.md) | maintainers, reviewers | rule inventory, checker status, M0 scope | rule implementation change | architecture owner |
+| [`migration/ultitools.md`](migration/ultitools.md) | UltiTools module authors | compiling migration table and examples | public API or migration change | release owner |
+| [`cookbook.md`](cookbook.md) | plugin authors | recipes for the domain services outside the core | new recipe | docs owner |
+| [`deprecation.md`](deprecation.md) | maintainers | deprecation and breaking-change ledger | public API change | API owner |
+| [`quickstart.md`](quickstart.md) | plugin authors | shade/Central/libraries/loader setup | access-mode change | docs owner |
+| [`architecture/rules.md`](architecture/rules.md) | maintainers, reviewers | rule inventory, checker status, current scope | rule implementation change | architecture owner |
+| [`architecture/ultitools-gap-audit.md`](architecture/ultitools-gap-audit.md) | maintainers, reviewers | UltiTools comparison, closed gaps and deferred capabilities | comparison baseline or scope change | architecture owner |
 | [`architecture/debt.md`](architecture/debt.md) | maintainers | exceptions with owners and expiry | new exception or cleanup | architecture owner |
 | [`error-codes/README.md`](error-codes/README.md) | plugin authors, operators | error-code segments and catalog | new code | diagnostics owner |
 | [`benchmarks.md`](benchmarks.md) | maintainers | benchmark methodology and smoke baseline | hot-path or release change | performance owner |
@@ -28,7 +33,7 @@ the parent UltiTools repository, there is no local-only portion of `docs/`.
 1. `README.md` — what the project is and where it is going.
 2. `PROJECT.md` — the rules a change must satisfy.
 3. `docs/ultikits-zero-design.md` — why the rules exist.
-4. `docs/adr/` — the five decisions M0 rests on.
+4. `docs/adr/` — the accepted structural decisions.
 5. `docs/architecture/owners.md`, `rules.md`, `debt.md` — who owns what, what is checked, what is owed.
 6. `COMPATIBILITY.md` — what consumers may rely on.
 
@@ -37,7 +42,9 @@ the parent UltiTools repository, there is no local-only portion of `docs/`.
 - Behaviour and compatibility live in `COMPATIBILITY.md`; structure and governance live in
   `PROJECT.md` and `docs/architecture/`.
 - The seed design document is the intent source. It was written against the UltiTools snapshot on
-  2026-12-08 and is tracked here verbatim; where it conflicts with an accepted ADR, the ADR wins.
+  2026-12-08 and is tracked here as a historical record; where it conflicts with an accepted ADR or
+  `migration/ultitools.md`, the ADR/migration document wins. In particular, the seed's appendix B
+  and its `zero.data` example are superseded by ADR-0007 and `docs/migration/ultitools.md`.
 - Do not duplicate a table or a number across documents. Link to the owner document.
 - Numbers need a command or a snapshot date.
 

@@ -7,13 +7,8 @@ import com.ultikits.zero.game.item.Items;
 import com.ultikits.zero.kernel.text.Text;
 import com.ultikits.zero.testfixtures.demo.Point;
 import com.ultikits.zero.testfixtures.demo.TestPlugin;
-import io.papermc.paper.chat.ChatRenderer;
-import io.papermc.paper.event.player.AsyncChatEvent;
-import java.util.Map;
-import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.concurrent.atomic.AtomicReference;
-import net.kyori.adventure.text.Component;
+import java.util.concurrent.atomic.AtomicInteger;
 import org.bukkit.Material;
 import org.bukkit.plugin.PluginDescriptionFile;
 import org.junit.jupiter.api.AfterEach;
@@ -59,9 +54,10 @@ class UiIntegrationTest {
     }
 
     @Test
-    void menusDispatchClicks() {
+    void menusDispatchClicksAndCloseOnce() {
         PlayerMock player = server.addPlayer("Ada");
         AtomicBoolean clicked = new AtomicBoolean();
+        AtomicInteger closed = new AtomicInteger();
         Menu menu =
                 Menu.builder(Text.plain("Demo menu"), 3)
                         .button(
@@ -71,6 +67,7 @@ class UiIntegrationTest {
                                                 .name(Text.plain("Press"))
                                                 .build(),
                                         value -> clicked.set(true)))
+                        .onClose(viewer -> closed.incrementAndGet())
                         .build();
 
         zero.ui().open(player, menu);
@@ -78,58 +75,6 @@ class UiIntegrationTest {
         assertThat(player.getOpenInventory().getTopInventory().getSize()).isEqualTo(27);
         player.simulateInventoryClick(4);
         assertThat(clicked).isTrue();
-    }
-
-    @Test
-    void confirmationsRunTheChosenAction() {
-        PlayerMock player = server.addPlayer("Grace");
-        AtomicBoolean confirmed = new AtomicBoolean();
-        AtomicBoolean cancelled = new AtomicBoolean();
-        Confirm confirm =
-                Confirm.builder(Text.plain("Sure?"), Text.plain("Continue?"))
-                        .onConfirm(value -> confirmed.set(true))
-                        .onCancel(value -> cancelled.set(true))
-                        .build();
-
-        zero.ui().confirm(player, confirm);
-        player.simulateInventoryClick(11);
-
-        assertThat(confirmed).isTrue();
-        assertThat(cancelled).isFalse();
-    }
-
-    @Test
-    void formsCollectChatAnswers() throws InterruptedException {
-        PlayerMock player = server.addPlayer("Linus");
-        AtomicReference<Map<String, String>> submitted = new AtomicReference<>();
-        Form form =
-                Form.builder(Text.plain("Tell me"))
-                        .field("name", Text.plain("Name"), true)
-                        .onSubmit(submitted::set)
-                        .build();
-
-        zero.ui().form(player, form);
-        AsyncChatEvent event =
-                new AsyncChatEvent(
-                        true,
-                        player,
-                        Set.of(player),
-                        ChatRenderer.defaultRenderer(),
-                        Component.text("Ada"),
-                        Component.text("Ada"),
-                        null);
-        Thread thread = new Thread(() -> server.getPluginManager().callEvent(event));
-        thread.start();
-        thread.join();
-        server.getScheduler().performTicks(1);
-
-        assertThat(submitted.get()).containsEntry("name", "Ada");
-    }
-
-    @Test
-    void noticesAreDelivered() {
-        PlayerMock player = server.addPlayer("Barbara");
-        zero.ui().notice(player, Notice.plain("Hello"));
-        assertThat(player.nextComponentMessage()).isNotNull();
+        assertThat(closed).hasValue(1);
     }
 }

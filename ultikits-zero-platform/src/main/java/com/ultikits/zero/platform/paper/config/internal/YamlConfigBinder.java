@@ -6,12 +6,14 @@ import com.ultikits.zero.kernel.config.Entry;
 import com.ultikits.zero.kernel.config.NotEmpty;
 import com.ultikits.zero.kernel.config.Range;
 import com.ultikits.zero.kernel.config.Size;
+import com.ultikits.zero.kernel.runtime.Diagnostic;
 import com.ultikits.zero.kernel.runtime.ErrorCode;
 import com.ultikits.zero.kernel.runtime.ZeroException;
 import java.io.IOException;
 import java.io.Reader;
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
+import java.lang.reflect.Type;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
@@ -59,7 +61,8 @@ public final class YamlConfigBinder {
         }
         Path file = resolveFile(configFile.value());
         Map<String, Object> root = read(file);
-        List<FieldBinding> bindings = bindings(type);
+        List<Diagnostic> errors = new ArrayList<>();
+        List<FieldBinding> bindings = bindings(type, file, errors);
 
         Map<Field, Object> staged = new LinkedHashMap<>();
         List<MissingEntry> missing = new ArrayList<>();
@@ -71,17 +74,23 @@ public final class YamlConfigBinder {
                 missing.add(new MissingEntry(binding.path(), value, binding.comment()));
             } else {
                 try {
-                    value = convert(raw, binding.field().getType());
+                    value = ConfigValues.convert(raw, binding.type());
                 } catch (IllegalArgumentException failure) {
-                    throw fail(
-                            ErrorCode.CONFIG_VALIDATION_FAILED,
-                            binding.path() + ": " + failure.getMessage());
+                    errors.add(configDiagnostic(file, binding.path(), failure.getMessage()));
+                    continue;
                 }
             }
-            validate(binding, value);
+            String violation = validate(binding, value);
+            if (violation != null) {
+                errors.add(configDiagnostic(file, binding.path(), violation));
+                continue;
+            }
             staged.put(binding.field(), value);
         }
 
+        if (!errors.isEmpty()) {
+            throw new ZeroException(errors);
+        }
         if (!missing.isEmpty()) {
             writeMissing(file, missing);
         }
@@ -91,7 +100,7 @@ public final class YamlConfigBinder {
         attachReloader(model, type);
     }
 
-    private List<FieldBinding> bindings(Class<?> type) {
+    private List<FieldBinding> bindings(Class<?> type, Path file, List<Diagnostic> errors) {
         List<Class<?>> hierarchy = new ArrayList<>();
         for (Class<?> current = type;
                 current != null && current != Object.class;
@@ -106,17 +115,28 @@ public final class YamlConfigBinder {
                     continue;
                 }
                 if (Modifier.isStatic(field.getModifiers())) {
-                    throw fail(
-                            ErrorCode.CONFIG_VALIDATION_FAILED,
-                            "configuration fields must not be static: " + field);
+                    errors.add(
+                            configDiagnostic(
+                                    file,
+                                    field.getName(),
+                                    "configuration fields must not be static"));
+                    continue;
                 }
                 String path = entry.path().isBlank() ? field.getName() : entry.path().trim();
                 if (!validPath(path)) {
-                    throw fail(ErrorCode.CONFIG_VALIDATION_FAILED, "invalid entry path: " + path);
+                    errors.add(configDiagnostic(file, path, "invalid entry path"));
+                    continue;
                 }
-                if (byPath.putIfAbsent(path, new FieldBinding(field, path, entry.comment()))
+                if (byPath.putIfAbsent(
+                                path,
+                                new FieldBinding(
+                                        field, path, entry.comment(), field.getGenericType()))
                         != null) {
-                    throw fail(ErrorCode.CONFIG_DUPLICATE_KEY, "entry declared twice: " + path);
+                    errors.add(
+                            new Diagnostic(
+                                    ErrorCode.CONFIG_DUPLICATE_KEY,
+                                    file + ":" + path,
+                                    "entry declared twice"));
                 }
             }
         }
@@ -171,7 +191,9 @@ public final class YamlConfigBinder {
                         ErrorCode.CONFIG_VALIDATION_FAILED,
                         "configuration root must be a mapping: " + file);
             }
-            return (Map<String, Object>) normalize(map);
+            Map<String, Object> flat = new LinkedHashMap<>();
+            flatten("", map, flat);
+            return flat;
         } catch (IOException | YAMLException failure) {
             throw fail(
                     ErrorCode.CONFIG_VALIDATION_FAILED,
@@ -180,197 +202,96 @@ public final class YamlConfigBinder {
         }
     }
 
-    private static Object normalize(Object value) {
-        if (value instanceof Map<?, ?> map) {
-            Map<String, Object> normalized = new LinkedHashMap<>();
-            for (Map.Entry<?, ?> entry : map.entrySet()) {
-                if (!(entry.getKey() instanceof String key)) {
-                    throw fail(
-                            ErrorCode.CONFIG_VALIDATION_FAILED,
-                            "configuration keys must be strings");
-                }
-                normalized.put(key, normalize(entry.getValue()));
+    private static void flatten(String prefix, Map<?, ?> map, Map<String, Object> flat) {
+        for (Map.Entry<?, ?> entry : map.entrySet()) {
+            if (!(entry.getKey() instanceof String key)) {
+                throw fail(
+                        ErrorCode.CONFIG_VALIDATION_FAILED, "configuration keys must be strings");
             }
-            return normalized;
-        }
-        if (value instanceof List<?> list) {
-            List<Object> normalized = new ArrayList<>(list.size());
-            for (Object element : list) {
-                normalized.add(normalize(element));
+            String path = prefix.isEmpty() ? key : prefix + "." + key;
+            Object value = entry.getValue();
+            if (value instanceof Map<?, ?> nested) {
+                flatten(path, nested, flat);
+                continue;
             }
-            return normalized;
+            if (flat.containsKey(path)) {
+                throw fail(
+                        ErrorCode.CONFIG_DUPLICATE_KEY,
+                        "configuration path is declared both nested and flat: " + path);
+            }
+            flat.put(path, ConfigValues.normalizeValue(value));
         }
-        return value;
     }
 
     private static Object valueAt(Map<String, Object> root, String path) {
-        Object current = root;
-        for (String part : path.split("\\.")) {
-            if (!(current instanceof Map<?, ?> map)) {
-                return null;
-            }
-            current = map.get(part);
-            if (current == null) {
-                return null;
-            }
-        }
-        return current;
+        return root.get(path);
     }
 
-    private static Object convert(Object raw, Class<?> type) {
-        if (type == String.class) {
-            if (raw instanceof Collection<?> || raw instanceof Map<?, ?>) {
-                throw new IllegalArgumentException("expected a string");
-            }
-            return String.valueOf(raw);
-        }
-        if (type == boolean.class || type == Boolean.class) {
-            if (raw instanceof Boolean value) {
-                return value;
-            }
-            String value = String.valueOf(raw).toLowerCase(Locale.ROOT);
-            if (value.equals("true") || value.equals("yes") || value.equals("on")) {
-                return true;
-            }
-            if (value.equals("false") || value.equals("no") || value.equals("off")) {
-                return false;
-            }
-            throw new IllegalArgumentException("expected a boolean");
-        }
-        if (type == int.class || type == Integer.class) {
-            return number(raw, Integer.MIN_VALUE, Integer.MAX_VALUE).intValue();
-        }
-        if (type == long.class || type == Long.class) {
-            return number(raw, Long.MIN_VALUE, Long.MAX_VALUE).longValue();
-        }
-        if (type == double.class || type == Double.class) {
-            return number(raw, -Double.MAX_VALUE, Double.MAX_VALUE).doubleValue();
-        }
-        if (type == float.class || type == Float.class) {
-            return number(raw, -Double.MAX_VALUE, Double.MAX_VALUE).floatValue();
-        }
-        if (type == List.class) {
-            if (!(raw instanceof List<?> list)) {
-                throw new IllegalArgumentException("expected a list");
-            }
-            List<String> values = new ArrayList<>(list.size());
-            for (Object element : list) {
-                values.add(String.valueOf(element));
-            }
-            return List.copyOf(values);
-        }
-        if (type.isEnum()) {
-            String value = String.valueOf(raw);
-            return enumValue(type, value);
-        }
-        throw new IllegalArgumentException(
-                "unsupported configuration type: " + type.getSimpleName());
-    }
-
-    private static Number number(Object raw, double min, double max) {
-        Number value;
-        if (raw instanceof Number number) {
-            value = number;
-        } else {
-            try {
-                value = Double.parseDouble(String.valueOf(raw));
-            } catch (NumberFormatException failure) {
-                throw new IllegalArgumentException("expected a number");
-            }
-        }
-        double asDouble = value.doubleValue();
-        if (asDouble < min || asDouble > max) {
-            throw new IllegalArgumentException("number is out of range");
-        }
-        return value;
-    }
-
-    @SuppressWarnings({"unchecked", "rawtypes"})
-    private static Object enumValue(Class<?> type, String value) {
-        for (Object constant : ((Class<? extends Enum>) type).getEnumConstants()) {
-            if (((Enum) constant).name().equalsIgnoreCase(value)) {
-                return constant;
-            }
-        }
-        throw new IllegalArgumentException(
-                "expected one of " + java.util.Arrays.toString(type.getEnumConstants()));
-    }
-
-    private static void validate(FieldBinding binding, Object value) {
+    private static String validate(FieldBinding binding, Object value) {
         Range range = binding.field().getAnnotation(Range.class);
         if (range != null) {
             if (!(value instanceof Number number)) {
-                throw fail(
-                        ErrorCode.CONFIG_VALIDATION_FAILED,
-                        binding.path() + ": @Range needs a number");
+                return "@Range needs a number";
             }
-            long asLong = number.longValue();
-            if (asLong < range.min() || asLong > range.max()) {
-                throw fail(
-                        ErrorCode.CONFIG_VALIDATION_FAILED,
-                        binding.path()
-                                + ": expected "
-                                + range.min()
-                                + ".."
-                                + range.max()
-                                + ", got "
-                                + asLong);
+            boolean decimal =
+                    binding.field().getType() == double.class
+                            || binding.field().getType() == Double.class
+                            || binding.field().getType() == float.class
+                            || binding.field().getType() == Float.class;
+            double asDouble = number.doubleValue();
+            if (!Double.isFinite(asDouble) || asDouble < range.min() || asDouble > range.max()) {
+                return "expected "
+                        + range.min()
+                        + ".."
+                        + range.max()
+                        + ", got "
+                        + (decimal ? asDouble : number.longValue());
             }
         }
         com.ultikits.zero.kernel.config.Pattern pattern =
                 binding.field().getAnnotation(com.ultikits.zero.kernel.config.Pattern.class);
         if (pattern != null) {
             if (!(value instanceof String text)) {
-                throw fail(
-                        ErrorCode.CONFIG_VALIDATION_FAILED,
-                        binding.path() + ": @Pattern needs a string");
+                return "@Pattern needs a string";
             }
             try {
                 if (!Pattern.compile(pattern.value()).matcher(text).matches()) {
-                    throw fail(
-                            ErrorCode.CONFIG_VALIDATION_FAILED,
-                            binding.path() + ": value does not match " + pattern.value());
+                    return "value does not match " + pattern.value();
                 }
             } catch (PatternSyntaxException failure) {
-                throw fail(
-                        ErrorCode.CONFIG_VALIDATION_FAILED,
-                        binding.path() + ": invalid @Pattern expression");
+                return "invalid @Pattern expression";
             }
         }
         Size size = binding.field().getAnnotation(Size.class);
         if (size != null) {
-            int length = length(value, binding.path());
+            Integer length = length(value);
+            if (length == null) {
+                return "@Size needs a string or collection";
+            }
             if (length < size.min() || length > size.max()) {
-                throw fail(
-                        ErrorCode.CONFIG_VALIDATION_FAILED,
-                        binding.path()
-                                + ": expected length "
-                                + size.min()
-                                + ".."
-                                + size.max()
-                                + ", got "
-                                + length);
+                return "expected length " + size.min() + ".." + size.max() + ", got " + length;
             }
         }
         if (binding.field().isAnnotationPresent(NotEmpty.class)) {
-            int length = length(value, binding.path());
+            Integer length = length(value);
+            if (length == null) {
+                return "@NotEmpty needs a string or collection";
+            }
             if (length == 0) {
-                throw fail(
-                        ErrorCode.CONFIG_VALIDATION_FAILED, binding.path() + ": must not be empty");
+                return "must not be empty";
             }
         }
+        return null;
     }
 
-    private static int length(Object value, String path) {
+    private static Integer length(Object value) {
         if (value instanceof String text) {
             return text.length();
         }
         if (value instanceof Collection<?> collection) {
             return collection.size();
         }
-        throw fail(
-                ErrorCode.CONFIG_VALIDATION_FAILED,
-                path + ": @Size/@NotEmpty needs a string or list");
+        return null;
     }
 
     private static Object readField(Field field, Object model) {
@@ -416,12 +337,11 @@ public final class YamlConfigBinder {
                 continue;
             }
             Insertion insertion = locate(lines, entry.path(), paths);
+            String[] parts = entry.path().split("\\.");
+            String[] relative =
+                    java.util.Arrays.copyOfRange(parts, insertion.depth(), parts.length);
             List<String> block =
-                    block(
-                            entry.path().split("\\."),
-                            entry.value(),
-                            entry.comment(),
-                            insertion.indent());
+                    block(relative, entry.value(), entry.comment(), insertion.indent());
             lines.addAll(insertion.position(), block);
         }
         writeAtomically(file, lines);
@@ -446,10 +366,10 @@ public final class YamlConfigBinder {
                     }
                     break;
                 }
-                return new Insertion(position, info.indent() + 2);
+                return new Insertion(position, info.indent() + 2, length);
             }
         }
-        return new Insertion(lines.size(), 0);
+        return new Insertion(lines.size(), 0, 0);
     }
 
     private static Map<String, LineInfo> index(List<String> lines) {
@@ -513,34 +433,12 @@ public final class YamlConfigBinder {
         if (comment != null && !comment.isBlank()) {
             block.add(" ".repeat(leafIndent) + "# " + comment);
         }
-        block.add(" ".repeat(leafIndent) + parts[parts.length - 1] + ": " + yamlValue(value));
+        block.add(
+                " ".repeat(leafIndent)
+                        + parts[parts.length - 1]
+                        + ": "
+                        + ConfigValues.yamlValue(value));
         return block;
-    }
-
-    private static String yamlValue(Object value) {
-        if (value == null) {
-            return "null";
-        }
-        if (value instanceof Boolean || value instanceof Number) {
-            return value.toString();
-        }
-        if (value instanceof Enum<?> constant) {
-            return constant.name();
-        }
-        if (value instanceof Collection<?> collection) {
-            List<String> values = new ArrayList<>(collection.size());
-            for (Object element : collection) {
-                values.add(yamlValue(element));
-            }
-            return "[" + String.join(", ", values) + "]";
-        }
-        String text = String.valueOf(value);
-        if (text.isEmpty()
-                || !text.equals(text.trim())
-                || text.matches(".*[:#\\[\\]{}\"'&*!|>%@`].*")) {
-            return '"' + text.replace("\\", "\\\\").replace("\"", "\\\"") + '"';
-        }
-        return text;
     }
 
     private static void writeAtomically(Path file, List<String> lines) {
@@ -581,11 +479,15 @@ public final class YamlConfigBinder {
         return new ZeroException(code, message, cause);
     }
 
-    private record FieldBinding(Field field, String path, String comment) {}
+    private static Diagnostic configDiagnostic(Path file, String path, String message) {
+        return new Diagnostic(ErrorCode.CONFIG_VALIDATION_FAILED, file + ":" + path, message);
+    }
+
+    private record FieldBinding(Field field, String path, String comment, Type type) {}
 
     private record MissingEntry(String path, Object value, String comment) {}
 
     private record LineInfo(int line, int indent, String path) {}
 
-    private record Insertion(int position, int indent) {}
+    private record Insertion(int position, int indent, int depth) {}
 }

@@ -24,7 +24,6 @@ import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.bukkit.command.CommandSender;
-import org.bukkit.entity.Player;
 
 /**
  * Compiles annotated command classes into routes. It validates the whole declaration and aggregates
@@ -158,23 +157,23 @@ final class CommandCompiler {
         Map<String, Integer> argumentParameters = new LinkedHashMap<>();
         for (int index = 0; index < parameters.length; index++) {
             Parameter parameter = parameters[index];
+            Class<?> parameterType = parameter.getType();
             if (parameter.isAnnotationPresent(Sender.class)) {
                 if (senderIndex >= 0) {
                     diagnostics.add(
                             ErrorCode.DECLARATION_FAILED,
                             location,
-                            "more than one @Sender parameter");
+                            "more than one sender parameter");
                 }
-                Class<?> parameterType = parameter.getType();
-                if (parameterType != Player.class
-                        && !CommandSender.class.isAssignableFrom(parameterType)) {
+                if (!CommandSender.class.isAssignableFrom(parameterType)) {
                     diagnostics.add(
                             ErrorCode.DECLARATION_FAILED,
                             location,
-                            "@Sender must be a CommandSender or Player");
+                            "@Sender must be a CommandSender subtype, got "
+                                    + parameterType.getSimpleName());
                 }
                 senderIndex = index;
-            } else if (parameter.getType() == CommandContext.class) {
+            } else if (parameterType == CommandContext.class) {
                 if (contextIndex >= 0) {
                     diagnostics.add(
                             ErrorCode.DECLARATION_FAILED,
@@ -184,11 +183,23 @@ final class CommandCompiler {
                 contextIndex = index;
             } else {
                 Arg arg = parameter.getAnnotation(Arg.class);
+                if (arg == null && CommandSender.class.isAssignableFrom(parameterType)) {
+                    if (senderIndex >= 0) {
+                        diagnostics.add(
+                                ErrorCode.DECLARATION_FAILED,
+                                location,
+                                "more than one sender parameter");
+                    }
+                    senderIndex = index;
+                    continue;
+                }
                 if (arg == null) {
                     diagnostics.add(
                             ErrorCode.DECLARATION_FAILED,
                             location,
-                            "parameter " + parameter.getName() + " needs @Arg or @Sender");
+                            "parameter "
+                                    + parameter.getName()
+                                    + " needs @Arg, @Sender or a CommandSender type");
                     continue;
                 }
                 String argumentName =
@@ -274,6 +285,7 @@ final class CommandCompiler {
                 permission,
                 subcommand.description(),
                 cooldown,
+                subcommand.requireOp(),
                 async,
                 method,
                 target,
@@ -281,6 +293,7 @@ final class CommandCompiler {
                 List.copyOf(specs),
                 senderIndex,
                 contextIndex,
+                senderIndex >= 0 ? parameters[senderIndex].getType() : CommandSender.class,
                 parameterToSpec,
                 literalCount);
     }
