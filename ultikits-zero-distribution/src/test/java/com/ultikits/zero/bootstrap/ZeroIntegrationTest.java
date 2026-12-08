@@ -4,12 +4,17 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.ultikits.zero.Zero;
+import com.ultikits.zero.kernel.data.DataStore;
+import com.ultikits.zero.kernel.data.Query;
+import com.ultikits.zero.kernel.data.Repository;
 import com.ultikits.zero.kernel.runtime.ErrorCode;
 import com.ultikits.zero.kernel.runtime.ZeroException;
 import com.ultikits.zero.kernel.text.Arg;
 import com.ultikits.zero.kernel.text.Text;
 import com.ultikits.zero.testfixtures.demo.DemoCommand;
 import com.ultikits.zero.testfixtures.demo.DemoComponent;
+import com.ultikits.zero.testfixtures.demo.DemoConfig;
+import com.ultikits.zero.testfixtures.demo.DemoEntity;
 import com.ultikits.zero.testfixtures.demo.DemoListener;
 import com.ultikits.zero.testfixtures.demo.DemoScheduled;
 import com.ultikits.zero.testfixtures.demo.Point;
@@ -18,6 +23,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.command.Command;
@@ -59,6 +65,8 @@ class ZeroIntegrationTest {
         DemoCommand.PLAYER_ONLY.set(0);
         DemoCommand.ASYNC.set(0);
         DemoCommand.FAIL.set(0);
+        DemoCommand.COUNT.set(0);
+        DemoCommand.ADMIN.set(0);
     }
 
     @AfterEach
@@ -148,6 +156,10 @@ class ZeroIntegrationTest {
         assertThat(server.executeConsole("demo", "wait").hasSucceeded()).isTrue();
         assertThat(server.executeConsole("demo", "wait").hasSucceeded()).isTrue();
         assertThat(DemoCommand.WAIT).hasValue(1);
+        server.executeConsole("demo", "count", "not-a-number");
+        assertThat(DemoCommand.COUNT).hasValue(0);
+        server.executeConsole("demo", "count", "2");
+        assertThat(DemoCommand.COUNT).hasValue(1);
         assertThat(server.executeConsole("demo").hasSucceeded()).isTrue();
         server.executeConsole("demo", "fail");
         assertThat(DemoCommand.FAIL).hasValue(1);
@@ -157,6 +169,11 @@ class ZeroIntegrationTest {
         assertThat(DemoCommand.SECRET).hasValue(0);
         demo.execute(bob, "demo", new String[] {"player-only"});
         assertThat(DemoCommand.PLAYER_ONLY).hasValue(1);
+        demo.execute(bob, "demo", new String[] {"admin"});
+        assertThat(DemoCommand.ADMIN).hasValue(0);
+        bob.setOp(true);
+        demo.execute(bob, "demo", new String[] {"admin"});
+        assertThat(DemoCommand.ADMIN).hasValue(1);
         server.executeConsole("demo", "player-only");
         assertThat(DemoCommand.PLAYER_ONLY).hasValue(1);
         assertThat(demo.tabComplete(bob, "demo", new String[] {"gre"})).contains("greet");
@@ -170,10 +187,33 @@ class ZeroIntegrationTest {
         server.getScheduler().performTicks(3);
         assertThat(DemoScheduled.RUNS).hasValueGreaterThan(0);
 
+        assertThat(zero.config(DemoConfig.class)).isSameAs(DemoComponent.CONFIG);
+
+        Repository<DemoEntity, String> entities = zero.data(DemoEntity.class);
+        DemoEntity saved = entities.save(new DemoEntity("persisted"));
+        assertThat(saved.id()).isNotBlank();
+        assertThat(entities.exists(saved.id())).isTrue();
+        try (DataStore.Transaction transaction = zero.dataStore().transaction()) {
+            entities.save(new DemoEntity("rolled-back"));
+            assertThat(entities.count()).isEqualTo(2);
+            transaction.rollback();
+        }
+        assertThat(entities.query(Query.all())).hasSize(1);
+
         zero.close();
+        assertThat(
+                        Files.readString(
+                                plugin.getDataFolder().toPath().resolve("data/demo_entities.json")))
+                .contains("persisted");
         assertThat(DemoComponent.DESTROYED).hasValue(1);
         assertThat(zero.isRunning()).isFalse();
         assertThatThrownBy(zero::scheduler)
+                .isInstanceOf(ZeroException.class)
+                .satisfies(
+                        exception ->
+                                assertThat(((ZeroException) exception).code())
+                                        .isEqualTo(ErrorCode.LIFECYCLE_CLOSED));
+        assertThatThrownBy(zero::messages)
                 .isInstanceOf(ZeroException.class)
                 .satisfies(
                         exception ->
@@ -185,6 +225,24 @@ class ZeroIntegrationTest {
                 .callEvent(new PlayerJoinEvent(player, Component.text("joined again")));
         assertThat(DemoListener.JOINS).hasValue(0);
         zero = null;
+    }
+
+    @Test
+    void duplicateBuilderRegistrationsAreRejected() {
+        assertThatThrownBy(
+                        () ->
+                                Zero.builder(plugin)
+                                        .argument(String.class, value -> value)
+                                        .argument(String.class, value -> value))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("Duplicate argument");
+        assertThatThrownBy(
+                        () ->
+                                Zero.builder(plugin)
+                                        .suggestion("homes", (sender, prefix) -> List.of())
+                                        .suggestion("homes", (sender, prefix) -> List.of()))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("Duplicate suggestion");
     }
 
     @Test

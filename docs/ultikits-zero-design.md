@@ -973,6 +973,15 @@ Checkstyle 规则集会在早期制造大量与架构无关的噪音。等规则
 
 ## 5. 特性范围与 API 草案
 
+> **实现状态说明（0.4.0）**：本节是意图草案，不是可编译的 API 契约。实际签名以
+> [`migration/ultitools.md`](migration/ultitools.md)、[`quickstart.md`](quickstart.md) 和
+> `compatibility/api-index.json` 为准。部分早期草图（如 `ItemSpec.glint`、`Repository.insert`、
+> fluent `Query`、`Confirm.Answer`）已按实现调整。`0.3.0`/`0.4.0` 关闭的缺口以
+> [`architecture/ultitools-gap-audit.md`](architecture/ultitools-gap-audit.md) 为准；`0.4.0`
+> 新增了 `@UsageLimit`、`ConfigConverter`、`ConfigModel.save`、`Query.limit/offset/LIKE`、
+> `PagedMenu`、`Button.refresh`、`Form.onCancel`、`@PlayerCache` 与 `Zero.reload`。
+
+
 ### 5.1 能力矩阵
 
 下表是 UltiTools 的日常能力与 Zero 的对应关系。状态含义：✅ 相同或近似；◐ 简化；⏳ 后续版本；❌ 不做。

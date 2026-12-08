@@ -3,10 +3,14 @@ package com.ultikits.zero.buildtools;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.io.IOException;
+import java.net.URL;
+import java.net.URLClassLoader;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.jar.JarFile;
 import java.util.zip.ZipEntry;
+import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -27,6 +31,40 @@ class RelocationIT {
                     "org/assertj/",
                     "org/mockbukkit/",
                     "net/bytebuddy/");
+
+    @Test
+    void relocatedJarLoadsUnderItsRelocatedName() throws Exception {
+        Path relocated =
+                RepoLayout.distributionJar()
+                        .resolveSibling(
+                                "UltiKits-Zero-" + RepoLayout.projectVersion() + "-relocated.jar");
+        Assumptions.assumeTrue(
+                Files.isRegularFile(relocated),
+                "run with -P relocation to build the relocated smoke JAR");
+        try (JarFile archive = new JarFile(relocated.toFile())) {
+            List<String> classes =
+                    archive.stream()
+                            .map(ZipEntry::getName)
+                            .filter(name -> name.endsWith(".class"))
+                            .toList();
+            assertThat(classes)
+                    .isNotEmpty()
+                    .allMatch(name -> name.startsWith("com/ultikits/zero/relocated/"));
+            assertThat(classes)
+                    .noneMatch(
+                            name ->
+                                    name.startsWith("com/ultikits/zero/")
+                                            && !name.startsWith("com/ultikits/zero/relocated/"));
+        }
+        try (URLClassLoader loader =
+                new URLClassLoader(
+                        new URL[] {relocated.toUri().toURL()},
+                        RelocationIT.class.getClassLoader())) {
+            Class<?> relocatedZero =
+                    Class.forName("com.ultikits.zero.relocated.Zero", false, loader);
+            assertThat(relocatedZero.getName()).startsWith("com.ultikits.zero.relocated.");
+        }
+    }
 
     @Test
     void shadedJarHasNoThirdPartyClasses() throws IOException {

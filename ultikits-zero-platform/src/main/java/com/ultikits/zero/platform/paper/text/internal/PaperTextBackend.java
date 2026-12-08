@@ -98,6 +98,11 @@ public final class PaperTextBackend implements TextBackend {
     }
 
     @Override
+    public boolean hasMessage(String path) {
+        return catalogs.values().stream().anyMatch(catalog -> catalog.containsKey(path));
+    }
+
+    @Override
     public Component render(Text text, List<Arg> args, Locale requested) {
         if (text.isKey()) {
             MessageKey key = text.key().orElseThrow();

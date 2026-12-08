@@ -1,9 +1,23 @@
 {
   "schemaVersion": 1,
   "project": "UltiKits-Zero",
-  "version": "0.1.0",
-  "typeCount": 59,
-  "maxTypes": 60,
+  "version": "0.4.0",
+  "typeCount": 66,
+  "maxTypes": 100,
+  "platformTypes": [
+    "org.bukkit.entity.Player",
+    "org.bukkit.command.CommandSender",
+    "org.bukkit.inventory.ItemStack",
+    "org.bukkit.Location",
+    "org.bukkit.World",
+    "org.bukkit.entity.Entity",
+    "org.bukkit.Material",
+    "org.bukkit.NamespacedKey",
+    "org.bukkit.plugin.Plugin",
+    "io.papermc.paper.datacomponent.DataComponentType",
+    "net.kyori.adventure.text.Component",
+    "net.kyori.adventure.audience.Audience"
+  ],
   "types": [
     {
       "name": "com.ultikits.zero.Zero",
@@ -56,76 +70,6 @@
       "since": "0.1.0"
     },
     {
-      "name": "com.ultikits.zero.game.data.Column",
-      "simpleName": "Column",
-      "kind": "annotation",
-      "package": "com.ultikits.zero.game.data",
-      "layer": "game",
-      "slice": "data",
-      "status": "experimental",
-      "since": "0.1.0"
-    },
-    {
-      "name": "com.ultikits.zero.game.data.DataStore",
-      "simpleName": "DataStore",
-      "kind": "class",
-      "package": "com.ultikits.zero.game.data",
-      "layer": "game",
-      "slice": "data",
-      "status": "experimental",
-      "since": "0.1.0"
-    },
-    {
-      "name": "com.ultikits.zero.game.data.Entity",
-      "simpleName": "Entity",
-      "kind": "class",
-      "package": "com.ultikits.zero.game.data",
-      "layer": "game",
-      "slice": "data",
-      "status": "experimental",
-      "since": "0.1.0"
-    },
-    {
-      "name": "com.ultikits.zero.game.data.Page",
-      "simpleName": "Page",
-      "kind": "record",
-      "package": "com.ultikits.zero.game.data",
-      "layer": "game",
-      "slice": "data",
-      "status": "experimental",
-      "since": "0.1.0"
-    },
-    {
-      "name": "com.ultikits.zero.game.data.Query",
-      "simpleName": "Query",
-      "kind": "class",
-      "package": "com.ultikits.zero.game.data",
-      "layer": "game",
-      "slice": "data",
-      "status": "experimental",
-      "since": "0.1.0"
-    },
-    {
-      "name": "com.ultikits.zero.game.data.Repository",
-      "simpleName": "Repository",
-      "kind": "interface",
-      "package": "com.ultikits.zero.game.data",
-      "layer": "game",
-      "slice": "data",
-      "status": "experimental",
-      "since": "0.1.0"
-    },
-    {
-      "name": "com.ultikits.zero.game.data.Table",
-      "simpleName": "Table",
-      "kind": "annotation",
-      "package": "com.ultikits.zero.game.data",
-      "layer": "game",
-      "slice": "data",
-      "status": "experimental",
-      "since": "0.1.0"
-    },
-    {
       "name": "com.ultikits.zero.game.item.ItemMarker",
       "simpleName": "ItemMarker",
       "kind": "class",
@@ -133,7 +77,7 @@
       "layer": "game",
       "slice": "item",
       "status": "experimental",
-      "since": "0.1.0"
+      "since": "0.2.0"
     },
     {
       "name": "com.ultikits.zero.game.item.ItemSpec",
@@ -166,6 +110,16 @@
       "since": "0.1.0"
     },
     {
+      "name": "com.ultikits.zero.game.runtime.ReloadReport",
+      "simpleName": "ReloadReport",
+      "kind": "record",
+      "package": "com.ultikits.zero.game.runtime",
+      "layer": "game",
+      "slice": "runtime",
+      "status": "experimental",
+      "since": "0.4.0"
+    },
+    {
       "name": "com.ultikits.zero.game.runtime.Scheduler",
       "simpleName": "Scheduler",
       "kind": "interface",
@@ -186,6 +140,16 @@
       "since": "0.1.0"
     },
     {
+      "name": "com.ultikits.zero.game.text.LocaleResolver",
+      "simpleName": "LocaleResolver",
+      "kind": "interface",
+      "package": "com.ultikits.zero.game.text",
+      "layer": "game",
+      "slice": "text",
+      "status": "experimental",
+      "since": "0.2.0"
+    },
+    {
       "name": "com.ultikits.zero.game.text.Messages",
       "simpleName": "Messages",
       "kind": "class",
@@ -204,6 +168,16 @@
       "slice": "ui",
       "status": "experimental",
       "since": "0.1.0"
+    },
+    {
+      "name": "com.ultikits.zero.game.ui.ClickKind",
+      "simpleName": "ClickKind",
+      "kind": "enum",
+      "package": "com.ultikits.zero.game.ui",
+      "layer": "game",
+      "slice": "ui",
+      "status": "experimental",
+      "since": "0.2.0"
     },
     {
       "name": "com.ultikits.zero.game.ui.Confirm",
@@ -244,6 +218,16 @@
       "slice": "ui",
       "status": "experimental",
       "since": "0.1.0"
+    },
+    {
+      "name": "com.ultikits.zero.game.ui.PagedMenu",
+      "simpleName": "PagedMenu",
+      "kind": "class",
+      "package": "com.ultikits.zero.game.ui",
+      "layer": "game",
+      "slice": "ui",
+      "status": "experimental",
+      "since": "0.4.0"
     },
     {
       "name": "com.ultikits.zero.game.ui.UiService",
@@ -336,6 +320,16 @@
       "since": "0.1.0"
     },
     {
+      "name": "com.ultikits.zero.kernel.command.annotation.UsageLimit",
+      "simpleName": "UsageLimit",
+      "kind": "annotation",
+      "package": "com.ultikits.zero.kernel.command.annotation",
+      "layer": "kernel",
+      "slice": "command",
+      "status": "experimental",
+      "since": "0.4.0"
+    },
+    {
       "name": "com.ultikits.zero.kernel.config.ConfigFile",
       "simpleName": "ConfigFile",
       "kind": "annotation",
@@ -406,6 +400,86 @@
       "since": "0.1.0"
     },
     {
+      "name": "com.ultikits.zero.kernel.config.spi.ConfigConverter",
+      "simpleName": "ConfigConverter",
+      "kind": "interface",
+      "package": "com.ultikits.zero.kernel.config.spi",
+      "layer": "kernel",
+      "slice": "config",
+      "status": "experimental",
+      "since": "0.4.0"
+    },
+    {
+      "name": "com.ultikits.zero.kernel.data.Column",
+      "simpleName": "Column",
+      "kind": "annotation",
+      "package": "com.ultikits.zero.kernel.data",
+      "layer": "kernel",
+      "slice": "data",
+      "status": "experimental",
+      "since": "0.1.0"
+    },
+    {
+      "name": "com.ultikits.zero.kernel.data.DataStore",
+      "simpleName": "DataStore",
+      "kind": "interface",
+      "package": "com.ultikits.zero.kernel.data",
+      "layer": "kernel",
+      "slice": "data",
+      "status": "experimental",
+      "since": "0.1.0"
+    },
+    {
+      "name": "com.ultikits.zero.kernel.data.Entity",
+      "simpleName": "Entity",
+      "kind": "class",
+      "package": "com.ultikits.zero.kernel.data",
+      "layer": "kernel",
+      "slice": "data",
+      "status": "experimental",
+      "since": "0.1.0"
+    },
+    {
+      "name": "com.ultikits.zero.kernel.data.Page",
+      "simpleName": "Page",
+      "kind": "record",
+      "package": "com.ultikits.zero.kernel.data",
+      "layer": "kernel",
+      "slice": "data",
+      "status": "experimental",
+      "since": "0.1.0"
+    },
+    {
+      "name": "com.ultikits.zero.kernel.data.Query",
+      "simpleName": "Query",
+      "kind": "class",
+      "package": "com.ultikits.zero.kernel.data",
+      "layer": "kernel",
+      "slice": "data",
+      "status": "experimental",
+      "since": "0.1.0"
+    },
+    {
+      "name": "com.ultikits.zero.kernel.data.Repository",
+      "simpleName": "Repository",
+      "kind": "interface",
+      "package": "com.ultikits.zero.kernel.data",
+      "layer": "kernel",
+      "slice": "data",
+      "status": "experimental",
+      "since": "0.1.0"
+    },
+    {
+      "name": "com.ultikits.zero.kernel.data.Table",
+      "simpleName": "Table",
+      "kind": "annotation",
+      "package": "com.ultikits.zero.kernel.data",
+      "layer": "kernel",
+      "slice": "data",
+      "status": "experimental",
+      "since": "0.1.0"
+    },
+    {
       "name": "com.ultikits.zero.kernel.runtime.Autowired",
       "simpleName": "Autowired",
       "kind": "annotation",
@@ -464,6 +538,16 @@
       "slice": "runtime",
       "status": "experimental",
       "since": "0.1.0"
+    },
+    {
+      "name": "com.ultikits.zero.kernel.runtime.PlayerCache",
+      "simpleName": "PlayerCache",
+      "kind": "annotation",
+      "package": "com.ultikits.zero.kernel.runtime",
+      "layer": "kernel",
+      "slice": "runtime",
+      "status": "experimental",
+      "since": "0.4.0"
     },
     {
       "name": "com.ultikits.zero.kernel.runtime.PostConstruct",

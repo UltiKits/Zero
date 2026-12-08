@@ -45,7 +45,9 @@ public final class ErrorCode {
     public static final ErrorCode DATA_WRITE_FAILED =
             new ErrorCode("ZERO-3103", "Atomic write failed");
     public static final ErrorCode DATA_TRANSACTION_TIMEOUT =
-            new ErrorCode("ZERO-3104", "Transaction timed out");
+            new ErrorCode("ZERO-3104", "Data write timed out");
+    public static final ErrorCode DATA_LOCKED =
+            new ErrorCode("ZERO-3106", "Data store is already in use");
 
     public static final ErrorCode CONTAINER_CIRCULAR_DEPENDENCY =
             new ErrorCode("ZERO-4101", "Circular dependency");
@@ -53,9 +55,11 @@ public final class ErrorCode {
             new ErrorCode("ZERO-4102", "Ambiguous implementation");
     public static final ErrorCode CONTAINER_INVALID_COMPONENT =
             new ErrorCode("ZERO-4103", "Inaccessible or invalid component constructor");
+    public static final ErrorCode CONTAINER_INVALID_PLAYER_CACHE =
+            new ErrorCode("ZERO-4104", "Invalid player cache field");
 
     public static final ErrorCode LIFECYCLE_OFF_THREAD =
-            new ErrorCode("ZERO-5001", "Close called off the main thread");
+            new ErrorCode("ZERO-5001", "Lifecycle operation called off the main thread");
     public static final ErrorCode LIFECYCLE_CLOSED =
             new ErrorCode("ZERO-5002", "Service used after close");
     public static final ErrorCode UNSUPPORTED_SERVER =

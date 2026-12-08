@@ -1,2 +1,27 @@
 spawn:
   success: "<green>Teleported to spawn."
+
+demo:
+  welcome: "<green><player> joined the demo."
+
+shop:
+  taken: "<green>Took <white><item></white>."
+
+kit:
+  saved: "<green>Saved the item in your hand."
+  empty: "<red>Hold an item first."
+  given: "<green>Restored your saved item."
+  missing: "<red>You have not saved an item yet."
+  title: "<green>Kit restored"
+  subtitle: "<gray>Your saved item is back."
+
+home:
+  saved: "<green>Home <white><name></white> saved."
+  missing: "<red>No home named <white><name></white>."
+  teleported: "<green>Welcome to <white><name></white>."
+  world-missing: "<red>The world of <white><name></white> is not loaded."
+  limit: "<red>You can keep at most <white><max></white> homes."
+  list-header: "<gold>You have <white><count></white> home(s):"
+  list-line: "<gray> - <white><name></white>"
+  selected: "<green>Selected <white><name></white>."
+  deleted: "<green>Home <white><name></white> deleted."

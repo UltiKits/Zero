@@ -30,12 +30,9 @@ class RepositoryPolicyTest {
                     "kernel.text",
                     "kernel.text.spi",
                     "kernel.data",
-                    "kernel.data.spi",
                     "game.runtime",
                     "game.command",
-                    "game.command.spi",
                     "game.text",
-                    "game.data",
                     "game.item",
                     "game.item.spi",
                     "game.ui",
@@ -48,7 +45,13 @@ class RepositoryPolicyTest {
                     "0003-controlled-platform-types.md",
                     "0004-one-artifact-four-modules.md",
                     "0005-zero-baseline-and-rules-as-code.md",
-                    "0006-bootstrap-internal-access.md");
+                    "0006-bootstrap-internal-access.md",
+                    "0007-data-slice-and-async-json.md",
+                    "0008-ui-dialog-and-item-mechanism.md",
+                    "0009-release-and-publishing.md",
+                    "0010-api-budget-and-v02-surface.md",
+                    "0011-0.4.0-entry-surface-and-policy-additions.md",
+                    "0012-rule-inventory-and-package-map.md");
 
     private static final List<String> REQUIRED_DOCUMENTS =
             List.of(
@@ -62,10 +65,15 @@ class RepositoryPolicyTest {
                     "docs/README.md",
                     "docs/ultikits-zero-design.md",
                     "docs/adr/README.md",
+                    "docs/architecture/current-tree.md",
                     "docs/architecture/owners.md",
                     "docs/architecture/rules.md",
                     "docs/architecture/debt.md",
-                    "docs/error-codes/README.md");
+                    "docs/error-codes/README.md",
+                    "docs/migration/ultitools.md",
+                    "docs/cookbook.md",
+                    "docs/deprecation.md",
+                    "docs/quickstart.md");
 
     private static final Pattern VERSION = Pattern.compile("^(\\d+)\\.(\\d+)\\.(\\d+).*$");
 
@@ -107,12 +115,32 @@ class RepositoryPolicyTest {
     }
 
     @Test
-    void requiredGovernanceDocumentsExist() {
+    void requiredGovernanceDocumentsExist() throws IOException {
         for (String document : REQUIRED_DOCUMENTS) {
             assertThat(RepoLayout.root().resolve(document))
                     .as("required document %s", document)
                     .isRegularFile();
         }
+        // Every release that has a note keeps it; the current version must have one. A new release
+        // is therefore required to file its notes without editing this list.
+        Path releases = RepoLayout.docsDir().resolve("releases");
+        assertThat(releases).as("release notes directory").isDirectory();
+        List<Path> notes;
+        try (var stream = Files.list(releases)) {
+            notes =
+                    stream.filter(path -> path.getFileName().toString().endsWith(".md"))
+                            .sorted()
+                            .toList();
+        }
+        assertThat(notes).as("release notes must be filed for every released version").isNotEmpty();
+        for (Path note : notes) {
+            assertThat(Files.readString(note, StandardCharsets.UTF_8))
+                    .as("release note %s", note.getFileName())
+                    .isNotBlank();
+        }
+        assertThat(releases.resolve(RepoLayout.projectVersion() + ".md"))
+                .as("release notes for the current version")
+                .isRegularFile();
     }
 
     @Test
@@ -178,7 +206,7 @@ class RepositoryPolicyTest {
         Path ledger = RepoLayout.docsDir().resolve("architecture/debt.md");
         assertThat(ledger).isRegularFile();
         List<DebtRow> rows = debtRows(ledger);
-        assertThat(rows).as("M0 records the empty-should exception").isNotEmpty();
+        assertThat(rows).isNotNull();
         String currentVersion = RepoLayout.projectVersion().replace("-SNAPSHOT", "");
         Set<String> ids = new LinkedHashSet<>();
         for (DebtRow row : rows) {

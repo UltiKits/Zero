@@ -1,6 +1,6 @@
 # PROJECT.md — UltiKits Zero repository control card
 
-Status: living document. Baseline: `0.1.0` (M5 release). Owner: maintainer.
+Status: living document. Baseline: `0.4.0` (M8 API and developer-experience gap closure). Owner: maintainer.
 Review: every release and whenever the build, CI or branch workflow changes.
 
 This file is the single source of truth for **how the repository is built and changed**. Product
@@ -16,7 +16,8 @@ exception without an ADR and a debt row.
 1. **Four layers, one direction.** `bootstrap → platform → game → kernel`. A module never declares a
    dependency on a layer above it; `kernel` has no `paper-api` on its classpath.
 2. **Eight owned slices.** `runtime`, `command`, `config`, `text`, `item`, `data`, `ui`, `entry`.
-   Cross-slice imports go through contract packages (`.spi`, `.annotation`) only.
+   A slice may import another slice's contract packages (its root package, `.spi` and declared
+   subpackages such as `.annotation`); it may never import another slice's `.internal` package.
 3. **`.internal` is not public API.** Another slice may not import it; only the composition root may
    instantiate platform internals.
 4. **The root package holds exactly three types:** `Zero`, `ZeroBuilder`, `ZeroPlugin` (from M1).
@@ -84,8 +85,14 @@ export JAVA_HOME=/path/to/jdk-25
 | Self-contained published POM, third-party-free JAR, size budget | `PublishArtifactIT` | `verify` |
 | Structure report | `StructureReportIT` | `verify` |
 | Formatting | Spotless | `verify` |
+| Public platform-type allowlist | `PlatformTypeAllowlistTest` | `test` |
+| Documentation version/ADR consistency | `DocumentationConsistencyTest` | `test` |
+| Relocated JAR class loading | `RelocationIT` (profile `relocation`) | CI relocation job |
+| Coverage reports and threshold | JaCoCo | `verify` |
+| Aggregated Javadoc | `maven-javadoc-plugin` | `verify` |
+| Central publishing profile | `maven-gpg-plugin`, `central-publishing-maven-plugin` | `release` profile / tag |
 
-The detailed rule inventory and M0 status are in [`docs/architecture/rules.md`](docs/architecture/rules.md).
+The detailed rule inventory and current status are in [`docs/architecture/rules.md`](docs/architecture/rules.md).
 
 ## 5. Branch, commit and review workflow
 
@@ -134,5 +141,6 @@ A change is done only when:
 - unit tests plus at least one integration test cover the slice;
 - error codes, documentation and the changelog are updated;
 - performance budgets (startup, JAR size, main-thread blocking) are unaffected;
+- every module produces a JaCoCo report and the aggregate coverage gate is green;
 - no new debt was added, or an ADR and an expiring debt row were added with it;
 - the example plugin or cookbook has a runnable snippet (M1+).

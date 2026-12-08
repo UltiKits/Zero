@@ -4,8 +4,8 @@ import com.ultikits.zero.kernel.text.Text;
 import java.util.Objects;
 
 /**
- * A one-line notice rendered in chat. Notices never open an inventory and are safe to send from a
- * command callback.
+ * A one-line notice shown as a Paper dialog. Notices never open an inventory and are safe to send
+ * from a command callback; chat text is sent through {@link com.ultikits.zero.game.text.Messages}.
  *
  * <p>Thread affinity: {@link com.ultikits.zero.kernel.runtime.spi.Affinity#GLOBAL}.
  *

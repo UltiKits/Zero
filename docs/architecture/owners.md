@@ -1,6 +1,6 @@
 # Slice owners and review routing
 
-Status: active. Baseline: `0.1.0`. Owner: maintainer. Review: quarterly and on any owner change.
+Status: active. Baseline: `0.4.0`. Owner: maintainer. Review: quarterly and on any owner change.
 
 A slice is a unit of **change ownership**, not a module. One slice may have code in several layers,
 and every slice keeps its contract packages separate from its `.internal` packages.

@@ -1,7 +1,7 @@
 /**
  * Paper adapter for MiniMessage rendering, catalogs and locale resolution.
  *
- * <p>Implementation package. It is not part of the public contract and must not be imported by
- * another slice; only the composition root may instantiate it.
+ * <p>Slice marker. This package holds no types: the adapter lives in the {@code internal}
+ * subpackage, is not part of the public contract and is instantiated only by the composition root.
  */
 package com.ultikits.zero.platform.paper.text;

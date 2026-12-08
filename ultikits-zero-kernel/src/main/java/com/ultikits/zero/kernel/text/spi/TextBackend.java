@@ -31,6 +31,14 @@ public interface TextBackend {
     int messageCount();
 
     /**
+     * Whether a path is present in the loaded catalog. The default implementation cannot inspect
+     * arbitrary backends and reports {@code false}, so callers use their fallback text.
+     */
+    default boolean hasMessage(String path) {
+        return false;
+    }
+
+    /**
      * Renders a text value for a locale. Missing keys fall back through the locale chain and then
      * render as the key itself; they never throw.
      */

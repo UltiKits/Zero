@@ -1,6 +1,7 @@
 package com.ultikits.zero.platform.paper.command.internal;
 
 import java.util.List;
+import org.bukkit.command.CommandSender;
 
 /** A compiled command root and its routes. */
 record CompiledCommand(
@@ -13,6 +14,10 @@ record CompiledCommand(
 
     int routeCount() {
         return routes.size();
+    }
+
+    boolean canSee(CompiledRoute route, CommandSender sender) {
+        return (!requireOp || sender.isOp()) && route.canSee(sender);
     }
 
     List<String> rootNames() {

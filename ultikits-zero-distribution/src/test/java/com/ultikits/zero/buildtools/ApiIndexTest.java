@@ -29,5 +29,8 @@ class ApiIndexTest {
     @Test
     void publicSurfaceStaysWithinBudget() {
         assertThat(ApiIndex.collect()).hasSizeLessThanOrEqualTo(ApiIndex.MAX_TYPES);
+        assertThat(ApiIndex.PLATFORM_TYPES)
+                .contains("org.bukkit.entity.Player")
+                .doesNotContain("org.bukkit.inventory.meta.ItemMeta");
     }
 }

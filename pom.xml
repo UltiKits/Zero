@@ -15,7 +15,7 @@
     -->
     <groupId>com.ultikits</groupId>
     <artifactId>UltiKits-Zero-Parent</artifactId>
-    <version>0.1.0</version>
+    <version>0.4.0</version>
     <packaging>pom</packaging>
 
     <name>UltiKits-Zero-Parent</name>
@@ -88,6 +88,8 @@
         <google-java-format.version>1.32.0</google-java-format.version>
         <jacoco-maven-plugin.version>0.8.16</jacoco-maven-plugin.version>
         <maven-javadoc-plugin.version>3.12.0</maven-javadoc-plugin.version>
+        <maven-gpg-plugin.version>3.2.7</maven-gpg-plugin.version>
+        <central-publishing-maven-plugin.version>0.8.0</central-publishing-maven-plugin.version>
 
         <!-- Only ultikits-zero-distribution publishes. The parent and internal modules skip. -->
         <maven.deploy.skip>true</maven.deploy.skip>
@@ -355,7 +357,7 @@
                                         <limit>
                                             <counter>LINE</counter>
                                             <value>COVEREDRATIO</value>
-                                            <minimum>0.25</minimum>
+                                            <minimum>0.70</minimum>
                                         </limit>
                                     </limits>
                                 </rule>

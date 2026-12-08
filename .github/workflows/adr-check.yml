@@ -1,0 +1,38 @@
+name: ADR reference check
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  adr-reference:
+    name: Every structural PR names an existing ADR
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check ADR references in the pull-request body
+        env:
+          BODY: ${{ github.event.pull_request.body }}
+        run: |
+          if [ -z "$BODY" ]; then
+            echo "Empty pull-request body; fill the PR template." >&2
+            exit 1
+          fi
+          if ! printf '%s' "$BODY" | grep -Eo 'ADR-[0-9]{4}' | sort -u | grep -q .; then
+            echo "No ADR-NNNN reference in the PR body; structural changes must add one."
+            exit 0
+          fi
+          for ADR in $(printf '%s' "$BODY" | grep -Eo 'ADR-[0-9]{4}' | sort -u); do
+            NUMBER="${ADR#ADR-}"
+            if ! ls docs/adr/"${NUMBER}"-*.md >/dev/null 2>&1; then
+              echo "Referenced $ADR has no docs/adr/${NUMBER}-*.md record." >&2
+              exit 1
+            fi
+          done

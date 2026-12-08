@@ -9,6 +9,7 @@ import com.ultikits.zero.kernel.command.annotation.Command;
 import com.ultikits.zero.kernel.command.annotation.Cooldown;
 import com.ultikits.zero.kernel.command.annotation.Sender;
 import com.ultikits.zero.kernel.command.annotation.Subcommand;
+import com.ultikits.zero.kernel.command.annotation.UsageLimit;
 import com.ultikits.zero.kernel.runtime.Diagnostics;
 import com.ultikits.zero.kernel.runtime.ErrorCode;
 import java.lang.reflect.Method;
@@ -24,7 +25,6 @@ import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.bukkit.command.CommandSender;
-import org.bukkit.entity.Player;
 
 /**
  * Compiles annotated command classes into routes. It validates the whole declaration and aggregates
@@ -43,12 +43,15 @@ final class CommandCompiler {
 
     private final Map<Class<?>, ArgumentType<?>> customTypes;
     private final Map<String, SuggestionProvider> suggestions;
+    private final Set<String> cooldownKeys;
 
     CommandCompiler(
             Map<Class<?>, ArgumentType<?>> customTypes,
-            Map<String, SuggestionProvider> suggestions) {
+            Map<String, SuggestionProvider> suggestions,
+            Set<String> cooldownKeys) {
         this.customTypes = customTypes;
         this.suggestions = suggestions;
+        this.cooldownKeys = Set.copyOf(cooldownKeys);
     }
 
     CompiledCommand compile(
@@ -158,23 +161,23 @@ final class CommandCompiler {
         Map<String, Integer> argumentParameters = new LinkedHashMap<>();
         for (int index = 0; index < parameters.length; index++) {
             Parameter parameter = parameters[index];
+            Class<?> parameterType = parameter.getType();
             if (parameter.isAnnotationPresent(Sender.class)) {
                 if (senderIndex >= 0) {
                     diagnostics.add(
                             ErrorCode.DECLARATION_FAILED,
                             location,
-                            "more than one @Sender parameter");
+                            "more than one sender parameter");
                 }
-                Class<?> parameterType = parameter.getType();
-                if (parameterType != Player.class
-                        && !CommandSender.class.isAssignableFrom(parameterType)) {
+                if (!CommandSender.class.isAssignableFrom(parameterType)) {
                     diagnostics.add(
                             ErrorCode.DECLARATION_FAILED,
                             location,
-                            "@Sender must be a CommandSender or Player");
+                            "@Sender must be a CommandSender subtype, got "
+                                    + parameterType.getSimpleName());
                 }
                 senderIndex = index;
-            } else if (parameter.getType() == CommandContext.class) {
+            } else if (parameterType == CommandContext.class) {
                 if (contextIndex >= 0) {
                     diagnostics.add(
                             ErrorCode.DECLARATION_FAILED,
@@ -184,11 +187,23 @@ final class CommandCompiler {
                 contextIndex = index;
             } else {
                 Arg arg = parameter.getAnnotation(Arg.class);
+                if (arg == null && CommandSender.class.isAssignableFrom(parameterType)) {
+                    if (senderIndex >= 0) {
+                        diagnostics.add(
+                                ErrorCode.DECLARATION_FAILED,
+                                location,
+                                "more than one sender parameter");
+                    }
+                    senderIndex = index;
+                    continue;
+                }
                 if (arg == null) {
                     diagnostics.add(
                             ErrorCode.DECLARATION_FAILED,
                             location,
-                            "parameter " + parameter.getName() + " needs @Arg or @Sender");
+                            "parameter "
+                                    + parameter.getName()
+                                    + " needs @Arg, @Sender or a CommandSender type");
                     continue;
                 }
                 String argumentName =
@@ -257,15 +272,32 @@ final class CommandCompiler {
                         ? root.permission().trim()
                         : subcommand.permission().trim();
         int cooldown = 0;
+        String cooldownKey = "";
         Cooldown cooldownAnnotation = method.getAnnotation(Cooldown.class);
         if (cooldownAnnotation != null) {
-            if (cooldownAnnotation.value() <= 0) {
+            cooldown = cooldownAnnotation.value();
+            cooldownKey = cooldownAnnotation.key().trim();
+            if (!cooldownKey.isEmpty() && cooldown > 0) {
+                diagnostics.add(
+                        ErrorCode.DECLARATION_FAILED,
+                        location,
+                        "@Cooldown takes either value or key, not both");
+            } else if (cooldownKey.isEmpty() && cooldown <= 0) {
+                diagnostics.add(
+                        ErrorCode.DECLARATION_FAILED,
+                        location,
+                        "@Cooldown needs a positive value or a key");
+            } else if (cooldown < 0) {
                 diagnostics.add(
                         ErrorCode.DECLARATION_FAILED, location, "@Cooldown must be positive");
-            } else {
-                cooldown = cooldownAnnotation.value();
+            } else if (!cooldownKey.isEmpty() && !cooldownKeys.contains(cooldownKey)) {
+                diagnostics.add(
+                        ErrorCode.DECLARATION_FAILED,
+                        location,
+                        "unknown cooldown key '" + cooldownKey + "'");
             }
         }
+        UsageLimit usageLimit = method.getAnnotation(UsageLimit.class);
         boolean async = method.isAnnotationPresent(Async.class);
         method.setAccessible(true);
         return new CompiledRoute(
@@ -274,6 +306,9 @@ final class CommandCompiler {
                 permission,
                 subcommand.description(),
                 cooldown,
+                cooldownKey,
+                usageLimit == null ? null : usageLimit.value(),
+                subcommand.requireOp(),
                 async,
                 method,
                 target,
@@ -281,6 +316,7 @@ final class CommandCompiler {
                 List.copyOf(specs),
                 senderIndex,
                 contextIndex,
+                senderIndex >= 0 ? parameters[senderIndex].getType() : CommandSender.class,
                 parameterToSpec,
                 literalCount);
     }

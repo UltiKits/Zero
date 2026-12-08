@@ -2,15 +2,22 @@ package com.ultikits.zero;
 
 import com.ultikits.zero.bootstrap.internal.ZeroRuntime;
 import com.ultikits.zero.game.command.SuggestionProvider;
+import com.ultikits.zero.game.item.spi.ItemRenderer;
+import com.ultikits.zero.game.text.LocaleResolver;
 import com.ultikits.zero.kernel.command.ArgumentType;
+import com.ultikits.zero.kernel.config.spi.ConfigConverter;
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.IntSupplier;
+import java.util.function.ToIntFunction;
 import java.util.regex.Pattern;
 import org.bukkit.plugin.java.JavaPlugin;
 
@@ -35,7 +42,14 @@ public final class ZeroBuilder {
     private final List<String> scanPrefixes = new ArrayList<>();
     private final Map<Class<?>, ArgumentType<?>> argumentTypes = new LinkedHashMap<>();
     private final Map<String, SuggestionProvider> suggestions = new LinkedHashMap<>();
+    private final Map<String, IntSupplier> cooldownProviders = new LinkedHashMap<>();
+    private final Map<String, ToIntFunction<Zero>> scheduleProviders = new LinkedHashMap<>();
+    private final Map<Class<?>, ConfigConverter<?>> converters = new LinkedHashMap<>();
     private String messagesDirectory = "messages";
+    private String dataDirectory = "data";
+    private Duration dataFlushTimeout = Duration.ofSeconds(5);
+    private ItemRenderer itemRenderer;
+    private LocaleResolver localeResolver;
     private Locale localeFallback = Locale.US;
     private boolean enabled;
 
@@ -84,6 +98,31 @@ public final class ZeroBuilder {
         return this;
     }
 
+    /** Sets the data directory relative to the plugin data folder; defaults to {@code data}. */
+    public ZeroBuilder data(String directory) {
+        this.dataDirectory = relativeDirectory(directory, "data directory");
+        return this;
+    }
+
+    /**
+     * Overrides the default item renderer. The renderer is injected into components and used by the
+     * Paper UI backend; the default resolves catalog keys through the plugin's messages.
+     */
+    public ZeroBuilder itemRenderer(ItemRenderer renderer) {
+        this.itemRenderer = Objects.requireNonNull(renderer, "renderer");
+        return this;
+    }
+
+    /** Sets how long {@code close()} waits for pending data writes; defaults to five seconds. */
+    public ZeroBuilder dataFlushTimeout(Duration timeout) {
+        Objects.requireNonNull(timeout, "timeout");
+        if (timeout.isZero() || timeout.isNegative()) {
+            throw new IllegalArgumentException("The data flush timeout must be positive");
+        }
+        this.dataFlushTimeout = timeout;
+        return this;
+    }
+
     /**
      * Sets the fallback locale used when the audience has no locale; defaults to {@link Locale#US}.
      */
@@ -92,10 +131,28 @@ public final class ZeroBuilder {
         return this;
     }
 
-    /** Registers a custom argument parser for a parameter type. */
+    /**
+     * Replaces the per-recipient locale resolver. The default reads the player's client locale and
+     * falls back to {@link #localeFallback(Locale)}; override it to store a language per player.
+     *
+     * @param resolver the resolver used for every message render
+     * @since 0.2.0
+     */
+    public ZeroBuilder localeResolver(LocaleResolver resolver) {
+        this.localeResolver = Objects.requireNonNull(resolver, "resolver");
+        return this;
+    }
+
+    /**
+     * Registers a custom argument parser for a parameter type. A type may be registered once;
+     * registering it again is a configuration error instead of silently replacing the parser.
+     */
     public <T> ZeroBuilder argument(Class<T> type, ArgumentType<T> parser) {
-        argumentTypes.put(
-                Objects.requireNonNull(type, "type"), Objects.requireNonNull(parser, "parser"));
+        Objects.requireNonNull(type, "type");
+        Objects.requireNonNull(parser, "parser");
+        if (argumentTypes.putIfAbsent(type, parser) != null) {
+            throw new IllegalArgumentException("Duplicate argument parser for " + type.getName());
+        }
         return this;
     }
 
@@ -106,8 +163,101 @@ public final class ZeroBuilder {
         if (!SUGGESTION_KEY.matcher(key).matches()) {
             throw new IllegalArgumentException("Invalid suggestion key: " + key);
         }
-        suggestions.put(key, provider);
+        if (suggestions.putIfAbsent(key, provider) != null) {
+            throw new IllegalArgumentException("Duplicate suggestion key: " + key);
+        }
         return this;
+    }
+
+    /**
+     * Registers the provider behind a {@code @Cooldown(key = "...")}. The provider is called on
+     * every invocation, so a value read from configuration takes effect after a reload; a result
+     * that is zero or negative disables the cooldown for that invocation.
+     *
+     * @param key the provider key, matching the annotation
+     * @param seconds the cooldown length in seconds
+     * @return this builder
+     * @since 0.4.0
+     */
+    public ZeroBuilder cooldown(String key, IntSupplier seconds) {
+        Objects.requireNonNull(key, "key");
+        Objects.requireNonNull(seconds, "seconds");
+        if (!SUGGESTION_KEY.matcher(key).matches()) {
+            throw new IllegalArgumentException("Invalid cooldown key: " + key);
+        }
+        if (cooldownProviders.putIfAbsent(key, seconds) != null) {
+            throw new IllegalArgumentException("Duplicate cooldown key: " + key);
+        }
+        return this;
+    }
+
+    /**
+     * Registers the provider behind a {@code @Scheduled(periodKey = "...")} or
+     * {@code @Scheduled(delayKey = "...")}. The provider returns ticks (20 per second) and is
+     * resolved at activation and again by {@code Zero.reload()}, so a value read from configuration
+     * applies without a restart.
+     *
+     * <p>The provider receives the running {@link Zero} instance because it is called while the
+     * instance is activating, before {@code onZeroEnabled} has handed it to the plugin: that is
+     * what makes {@code zero -> zero.config(MyConfig.class).interval()} work.
+     *
+     * @param key the provider key, matching the annotation
+     * @param ticks the period or delay in ticks, given the running instance
+     * @return this builder
+     * @since 0.4.0
+     */
+    public ZeroBuilder scheduleTicks(String key, ToIntFunction<Zero> ticks) {
+        Objects.requireNonNull(key, "key");
+        Objects.requireNonNull(ticks, "ticks");
+        if (!SUGGESTION_KEY.matcher(key).matches()) {
+            throw new IllegalArgumentException("Invalid schedule key: " + key);
+        }
+        if (scheduleProviders.putIfAbsent(key, ticks) != null) {
+            throw new IllegalArgumentException("Duplicate schedule key: " + key);
+        }
+        return this;
+    }
+
+    /**
+     * Registers a converter for a configuration field type that the built-in table does not cover.
+     * The converter applies to a scalar field or to the elements of a {@code List<T>}/{@code
+     * Set<T>} field.
+     *
+     * @param type the field type
+     * @param converter the converter
+     * @param <T> the field type
+     * @return this builder
+     * @since 0.4.0
+     */
+    public <T> ZeroBuilder converter(Class<T> type, ConfigConverter<T> converter) {
+        Objects.requireNonNull(type, "type");
+        Objects.requireNonNull(converter, "converter");
+        if (converters.putIfAbsent(type, converter) != null) {
+            throw new IllegalArgumentException(
+                    "Duplicate configuration converter for " + type.getName());
+        }
+        return this;
+    }
+
+    private static String relativeDirectory(String directory, String description) {
+        Objects.requireNonNull(directory, "directory");
+        Path path;
+        try {
+            path = Path.of(directory);
+        } catch (InvalidPathException exception) {
+            throw new IllegalArgumentException(
+                    "Invalid " + description + ": " + directory, exception);
+        }
+        Path normalized = path.normalize();
+        if (path.isAbsolute() || normalized.startsWith("..")) {
+            throw new IllegalArgumentException(
+                    "The " + description + " must stay inside the plugin data folder");
+        }
+        String value = normalized.toString().replace('\\', '/');
+        if (value.isBlank()) {
+            throw new IllegalArgumentException("The " + description + " must not be empty");
+        }
+        return value;
     }
 
     /**
@@ -123,15 +273,33 @@ public final class ZeroBuilder {
             throw new IllegalStateException("Zero.builder(plugin).scan(packagePrefix) is required");
         }
         enabled = true;
+        // The provider callbacks receive the instance that owns them; it exists only after the
+        // runtime is constructed, and they are first called during enable(), so a holder is enough.
+        AtomicReference<Zero> self = new AtomicReference<>();
+        Map<String, IntSupplier> scheduleResolvers = new LinkedHashMap<>();
+        for (Map.Entry<String, ToIntFunction<Zero>> entry : scheduleProviders.entrySet()) {
+            ToIntFunction<Zero> provider = entry.getValue();
+            scheduleResolvers.put(
+                    entry.getKey(),
+                    () -> provider.applyAsInt(Objects.requireNonNull(self.get(), "Zero")));
+        }
         ZeroRuntime runtime =
                 new ZeroRuntime(
                         plugin,
                         List.copyOf(scanPrefixes),
                         messagesDirectory,
+                        dataDirectory,
+                        dataFlushTimeout,
+                        itemRenderer,
                         localeFallback,
+                        localeResolver,
                         Map.copyOf(argumentTypes),
-                        Map.copyOf(suggestions));
+                        Map.copyOf(suggestions),
+                        Map.copyOf(cooldownProviders),
+                        Map.copyOf(scheduleResolvers),
+                        Map.copyOf(converters));
         Zero zero = new Zero(runtime);
+        self.set(zero);
         runtime.enable(zero);
         return zero;
     }

@@ -22,16 +22,48 @@ public abstract class ZeroPlugin extends JavaPlugin {
     public final void onEnable() {
         ZeroBuilder builder = Zero.builder(this);
         configure(builder);
-        zero = builder.enable();
-        onZeroEnabled(zero);
+        Zero created = builder.enable();
+        zero = created;
+        try {
+            onZeroEnabled(created);
+        } catch (RuntimeException | Error failure) {
+            zero = null;
+            try {
+                created.close();
+            } catch (RuntimeException | Error closeFailure) {
+                failure.addSuppressed(closeFailure);
+            }
+            throw failure;
+        }
     }
 
     @Override
     public final void onDisable() {
-        if (zero != null) {
-            onZeroDisabled(zero);
-            zero.close();
-            zero = null;
+        Zero current = zero;
+        zero = null;
+        if (current == null) {
+            return;
+        }
+        Throwable failure = null;
+        try {
+            onZeroDisabled(current);
+        } catch (RuntimeException | Error callbackFailure) {
+            failure = callbackFailure;
+        }
+        try {
+            current.close();
+        } catch (RuntimeException | Error closeFailure) {
+            if (failure == null) {
+                failure = closeFailure;
+            } else {
+                failure.addSuppressed(closeFailure);
+            }
+        }
+        if (failure instanceof RuntimeException runtimeFailure) {
+            throw runtimeFailure;
+        }
+        if (failure instanceof Error errorFailure) {
+            throw errorFailure;
         }
     }
 

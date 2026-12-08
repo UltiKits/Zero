@@ -1,0 +1,8 @@
+name: ZeroDemoLibraries
+version: 0.4.0
+main: com.example.zerolibraries.LibrariesDemoPlugin
+api-version: '1.21'
+author: UltiKits
+description: Sample plugin that lets Paper resolve UltiKits Zero from Maven Central.
+libraries:
+  - com.ultikits:UltiKits-Zero:0.4.0

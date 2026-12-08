@@ -23,6 +23,8 @@ public final class DemoCommand {
     public static final AtomicInteger PLAYER_ONLY = new AtomicInteger();
     public static final AtomicInteger ASYNC = new AtomicInteger();
     public static final AtomicInteger FAIL = new AtomicInteger();
+    public static final AtomicInteger COUNT = new AtomicInteger();
+    public static final AtomicInteger ADMIN = new AtomicInteger();
     public static volatile String lastPlayer;
     public static volatile int lastAmount;
     public static volatile int lastPointX;
@@ -82,5 +84,16 @@ public final class DemoCommand {
     @Async
     public void async(@Sender CommandSender sender) {
         ASYNC.incrementAndGet();
+    }
+
+    @Subcommand("count <amount>")
+    @Cooldown(10)
+    public void count(@Sender CommandSender sender, @Arg("amount") int amount) {
+        COUNT.incrementAndGet();
+    }
+
+    @Subcommand(value = "admin", requireOp = true)
+    public void admin(@Sender CommandSender sender) {
+        ADMIN.incrementAndGet();
     }
 }

@@ -55,10 +55,23 @@ class PaperSchedulerTest {
 
     @Test
     void syncSchedulesImmediatelyOnTheGlobalThread() {
-        scheduler.sync(() -> {});
+        TaskHandle sync = scheduler.sync(() -> {});
+        assertThat(sync).isNotNull();
         FakeTask task = backend.last();
         assertThat(task.delay).isZero();
         assertThat(task.async).isFalse();
+    }
+
+    @Test
+    void closeCancelsOwnedTasksAndRejectsNewWork() {
+        TaskHandle later = scheduler.runLater(Ticks.of(5), () -> {});
+        TaskHandle repeating = scheduler.runAsyncRepeating(Ticks.of(1), Ticks.of(20), task -> {});
+        scheduler.close();
+
+        assertThat(later.isCancelled()).isTrue();
+        assertThat(repeating.isCancelled()).isTrue();
+        assertThatThrownBy(() -> scheduler.runLater(Ticks.of(1), () -> {}))
+                .isInstanceOf(com.ultikits.zero.kernel.runtime.ZeroException.class);
     }
 
     @Test

@@ -85,7 +85,7 @@ public final class RepoLayout {
 
     public static String projectVersion() {
         String configured = System.getProperty("zero.project.version");
-        return configured == null || configured.isBlank() ? "0.1.0" : configured;
+        return configured == null || configured.isBlank() ? "0.4.0" : configured;
     }
 
     private static Path requireRoot(Path candidate) {
