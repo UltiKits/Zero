@@ -159,25 +159,9 @@ public final class PaperScheduler implements Scheduler {
     }
 
     @Override
-    public void sync(Runnable action) {
+    public TaskHandle sync(Runnable action) {
         ensureOpen();
-        Objects.requireNonNull(action, "action");
-        java.util.concurrent.atomic.AtomicReference<TaskHandle> reference =
-                new java.util.concurrent.atomic.AtomicReference<>();
-        TaskHandle handle =
-                backend.schedule(
-                        0,
-                        0,
-                        false,
-                        () -> {
-                            try {
-                                action.run();
-                            } finally {
-                                tasks.remove(reference.get());
-                            }
-                        });
-        reference.set(handle);
-        tasks.add(handle);
+        return runLater(Ticks.zero(), Objects.requireNonNull(action, "action"));
     }
 
     private static final class MutableTaskHandle implements TaskHandle {

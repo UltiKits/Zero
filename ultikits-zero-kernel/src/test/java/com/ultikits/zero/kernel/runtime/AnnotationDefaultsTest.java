@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.ultikits.zero.kernel.command.annotation.Arg;
 import com.ultikits.zero.kernel.command.annotation.Command;
 import com.ultikits.zero.kernel.command.annotation.Cooldown;
+import com.ultikits.zero.kernel.command.annotation.UsageLimit;
 import com.ultikits.zero.kernel.config.ConfigFile;
 import com.ultikits.zero.kernel.config.Entry;
 import com.ultikits.zero.kernel.config.Range;
@@ -39,6 +40,11 @@ class AnnotationDefaultsTest {
         Cooldown cooldown =
                 Sample.class.getDeclaredMethod("run", String.class).getAnnotation(Cooldown.class);
         assertThat(cooldown.value()).isEqualTo(2);
+        assertThat(cooldown.key()).isEmpty();
+
+        UsageLimit usageLimit =
+                Sample.class.getDeclaredMethod("limited").getAnnotation(UsageLimit.class);
+        assertThat(usageLimit.value()).isEqualTo(UsageLimit.Scope.SENDER);
     }
 
     @Test
@@ -60,6 +66,8 @@ class AnnotationDefaultsTest {
         assertThat(range.max()).isEqualTo(10);
         Column column = Sample.class.getDeclaredField("name").getAnnotation(Column.class);
         assertThat(column.unique()).isTrue();
+        assertThat(Sample.class.getDeclaredField("sessions").getAnnotation(PlayerCache.class))
+                .isNotNull();
     }
 
     @Command(name = "sample")
@@ -78,5 +86,11 @@ class AnnotationDefaultsTest {
 
         @Cooldown(2)
         void run(@Arg String value) {}
+
+        @UsageLimit
+        void limited() {}
+
+        @PlayerCache
+        private final java.util.Map<java.util.UUID, String> sessions = new java.util.HashMap<>();
     }
 }

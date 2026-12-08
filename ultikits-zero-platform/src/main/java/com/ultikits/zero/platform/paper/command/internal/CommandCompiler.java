@@ -9,6 +9,7 @@ import com.ultikits.zero.kernel.command.annotation.Command;
 import com.ultikits.zero.kernel.command.annotation.Cooldown;
 import com.ultikits.zero.kernel.command.annotation.Sender;
 import com.ultikits.zero.kernel.command.annotation.Subcommand;
+import com.ultikits.zero.kernel.command.annotation.UsageLimit;
 import com.ultikits.zero.kernel.runtime.Diagnostics;
 import com.ultikits.zero.kernel.runtime.ErrorCode;
 import java.lang.reflect.Method;
@@ -42,12 +43,15 @@ final class CommandCompiler {
 
     private final Map<Class<?>, ArgumentType<?>> customTypes;
     private final Map<String, SuggestionProvider> suggestions;
+    private final Set<String> cooldownKeys;
 
     CommandCompiler(
             Map<Class<?>, ArgumentType<?>> customTypes,
-            Map<String, SuggestionProvider> suggestions) {
+            Map<String, SuggestionProvider> suggestions,
+            Set<String> cooldownKeys) {
         this.customTypes = customTypes;
         this.suggestions = suggestions;
+        this.cooldownKeys = Set.copyOf(cooldownKeys);
     }
 
     CompiledCommand compile(
@@ -268,15 +272,32 @@ final class CommandCompiler {
                         ? root.permission().trim()
                         : subcommand.permission().trim();
         int cooldown = 0;
+        String cooldownKey = "";
         Cooldown cooldownAnnotation = method.getAnnotation(Cooldown.class);
         if (cooldownAnnotation != null) {
-            if (cooldownAnnotation.value() <= 0) {
+            cooldown = cooldownAnnotation.value();
+            cooldownKey = cooldownAnnotation.key().trim();
+            if (!cooldownKey.isEmpty() && cooldown > 0) {
+                diagnostics.add(
+                        ErrorCode.DECLARATION_FAILED,
+                        location,
+                        "@Cooldown takes either value or key, not both");
+            } else if (cooldownKey.isEmpty() && cooldown <= 0) {
+                diagnostics.add(
+                        ErrorCode.DECLARATION_FAILED,
+                        location,
+                        "@Cooldown needs a positive value or a key");
+            } else if (cooldown < 0) {
                 diagnostics.add(
                         ErrorCode.DECLARATION_FAILED, location, "@Cooldown must be positive");
-            } else {
-                cooldown = cooldownAnnotation.value();
+            } else if (!cooldownKey.isEmpty() && !cooldownKeys.contains(cooldownKey)) {
+                diagnostics.add(
+                        ErrorCode.DECLARATION_FAILED,
+                        location,
+                        "unknown cooldown key '" + cooldownKey + "'");
             }
         }
+        UsageLimit usageLimit = method.getAnnotation(UsageLimit.class);
         boolean async = method.isAnnotationPresent(Async.class);
         method.setAccessible(true);
         return new CompiledRoute(
@@ -285,6 +306,8 @@ final class CommandCompiler {
                 permission,
                 subcommand.description(),
                 cooldown,
+                cooldownKey,
+                usageLimit == null ? null : usageLimit.value(),
                 subcommand.requireOp(),
                 async,
                 method,

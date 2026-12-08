@@ -55,9 +55,11 @@ public final class ErrorCode {
             new ErrorCode("ZERO-4102", "Ambiguous implementation");
     public static final ErrorCode CONTAINER_INVALID_COMPONENT =
             new ErrorCode("ZERO-4103", "Inaccessible or invalid component constructor");
+    public static final ErrorCode CONTAINER_INVALID_PLAYER_CACHE =
+            new ErrorCode("ZERO-4104", "Invalid player cache field");
 
     public static final ErrorCode LIFECYCLE_OFF_THREAD =
-            new ErrorCode("ZERO-5001", "Close called off the main thread");
+            new ErrorCode("ZERO-5001", "Lifecycle operation called off the main thread");
     public static final ErrorCode LIFECYCLE_CLOSED =
             new ErrorCode("ZERO-5002", "Service used after close");
     public static final ErrorCode UNSUPPORTED_SERVER =

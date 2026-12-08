@@ -6,6 +6,7 @@ import com.ultikits.zero.kernel.config.Entry;
 import com.ultikits.zero.kernel.config.NotEmpty;
 import com.ultikits.zero.kernel.config.Range;
 import com.ultikits.zero.kernel.config.Size;
+import com.ultikits.zero.kernel.config.spi.ConfigConverter;
 import com.ultikits.zero.kernel.runtime.Diagnostic;
 import com.ultikits.zero.kernel.runtime.ErrorCode;
 import com.ultikits.zero.kernel.runtime.ZeroException;
@@ -15,21 +16,16 @@ import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
 import java.lang.reflect.Type;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
-import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collection;
-import java.util.Deque;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
-import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.regex.PatternSyntaxException;
 import org.bukkit.plugin.java.JavaPlugin;
@@ -41,16 +37,21 @@ import org.yaml.snakeyaml.error.YAMLException;
 /**
  * Binds a {@link ConfigModel} to a YAML file. Values are validated before any field changes;
  * missing keys are appended with their comments while existing comments and unknown keys stay
- * untouched.
+ * untouched. {@link ConfigModel#save()} writes the current field values through the same
+ * line-preserving document writer.
  */
 public final class YamlConfigBinder {
 
-    private static final Pattern KEY_LINE = Pattern.compile("^(\\s*)([A-Za-z0-9_.-]+):(.*)$");
-
     private final JavaPlugin plugin;
+    private final Map<Class<?>, ConfigConverter<?>> converters;
 
     public YamlConfigBinder(JavaPlugin plugin) {
+        this(plugin, Map.of());
+    }
+
+    public YamlConfigBinder(JavaPlugin plugin, Map<Class<?>, ConfigConverter<?>> converters) {
         this.plugin = Objects.requireNonNull(plugin, "plugin");
+        this.converters = Objects.requireNonNull(converters, "converters");
     }
 
     public void bind(ConfigModel model, Class<?> type) {
@@ -65,16 +66,18 @@ public final class YamlConfigBinder {
         List<FieldBinding> bindings = bindings(type, file, errors);
 
         Map<Field, Object> staged = new LinkedHashMap<>();
-        List<MissingEntry> missing = new ArrayList<>();
+        List<YamlConfigWriter.MissingEntry> missing = new ArrayList<>();
         for (FieldBinding binding : bindings) {
             Object raw = valueAt(root, binding.path());
             Object value;
             if (raw == null) {
                 value = readField(binding.field(), model);
-                missing.add(new MissingEntry(binding.path(), value, binding.comment()));
+                missing.add(
+                        new YamlConfigWriter.MissingEntry(
+                                binding.path(), value, binding.comment()));
             } else {
                 try {
-                    value = ConfigValues.convert(raw, binding.type());
+                    value = ConfigValues.convert(raw, binding.type(), converters);
                 } catch (IllegalArgumentException failure) {
                     errors.add(configDiagnostic(file, binding.path(), failure.getMessage()));
                     continue;
@@ -92,12 +95,12 @@ public final class YamlConfigBinder {
             throw new ZeroException(errors);
         }
         if (!missing.isEmpty()) {
-            writeMissing(file, missing);
+            YamlConfigWriter.writeMissing(file, missing, converters);
         }
         for (Map.Entry<Field, Object> entry : staged.entrySet()) {
             writeField(entry.getKey(), model, entry.getValue());
         }
-        attachReloader(model, type);
+        attachActions(model, type);
     }
 
     private List<FieldBinding> bindings(Class<?> type, Path file, List<Diagnostic> errors) {
@@ -173,7 +176,6 @@ public final class YamlConfigBinder {
         return plugin.getDataFolder().toPath().resolve(relative);
     }
 
-    @SuppressWarnings("unchecked")
     private static Map<String, Object> read(Path file) {
         if (!Files.exists(file)) {
             return new LinkedHashMap<>();
@@ -312,163 +314,45 @@ public final class YamlConfigBinder {
         }
     }
 
-    private void attachReloader(ConfigModel model, Class<?> type) {
+    private void attachActions(ConfigModel model, Class<?> type) {
         try {
-            Field field = ConfigModel.class.getDeclaredField("reloader");
-            field.setAccessible(true);
-            field.set(model, (Runnable) () -> bind(model, type));
+            Field reloader = ConfigModel.class.getDeclaredField("reloader");
+            Field saver = ConfigModel.class.getDeclaredField("saver");
+            reloader.setAccessible(true);
+            saver.setAccessible(true);
+            reloader.set(model, (Runnable) () -> bind(model, type));
+            saver.set(model, (Runnable) () -> saveValues(model, type));
         } catch (ReflectiveOperationException failure) {
-            throw fail(ErrorCode.CONFIG_VALIDATION_FAILED, "cannot attach the reloader", failure);
+            throw fail(
+                    ErrorCode.CONFIG_VALIDATION_FAILED, "cannot attach the save action", failure);
         }
     }
 
-    private void writeMissing(Path file, List<MissingEntry> missing) {
-        List<String> lines = new ArrayList<>();
-        if (Files.exists(file)) {
-            try {
-                lines.addAll(Files.readAllLines(file, StandardCharsets.UTF_8));
-            } catch (IOException failure) {
-                throw fail(ErrorCode.CONFIG_NOT_WRITABLE, "cannot read " + file, failure);
-            }
+    private void saveValues(ConfigModel model, Class<?> type) {
+        ConfigFile configFile = type.getAnnotation(ConfigFile.class);
+        if (configFile == null) {
+            throw fail(
+                    ErrorCode.CONFIG_VALIDATION_FAILED, "missing @ConfigFile on " + type.getName());
         }
-        for (MissingEntry entry : missing) {
-            Map<String, LineInfo> paths = index(lines);
-            if (paths.containsKey(entry.path())) {
+        Path file = resolveFile(configFile.value());
+        List<Diagnostic> errors = new ArrayList<>();
+        List<FieldBinding> bindings = bindings(type, file, errors);
+        Map<String, Object> values = new LinkedHashMap<>();
+        Map<String, String> comments = new LinkedHashMap<>();
+        for (FieldBinding binding : bindings) {
+            Object value = readField(binding.field(), model);
+            String violation = validate(binding, value);
+            if (violation != null) {
+                errors.add(configDiagnostic(file, binding.path(), violation));
                 continue;
             }
-            Insertion insertion = locate(lines, entry.path(), paths);
-            String[] parts = entry.path().split("\\.");
-            String[] relative =
-                    java.util.Arrays.copyOfRange(parts, insertion.depth(), parts.length);
-            List<String> block =
-                    block(relative, entry.value(), entry.comment(), insertion.indent());
-            lines.addAll(insertion.position(), block);
+            values.put(binding.path(), value);
+            comments.put(binding.path(), binding.comment());
         }
-        writeAtomically(file, lines);
-    }
-
-    private static Insertion locate(List<String> lines, String path, Map<String, LineInfo> paths) {
-        String[] parts = path.split("\\.");
-        for (int length = parts.length - 1; length >= 1; length--) {
-            String ancestor = String.join(".", java.util.Arrays.copyOf(parts, length));
-            LineInfo info = paths.get(ancestor);
-            if (info != null) {
-                int position = info.line() + 1;
-                while (position < lines.size()) {
-                    String line = lines.get(position);
-                    if (line.isBlank()) {
-                        position++;
-                        continue;
-                    }
-                    if (indentOf(line) > info.indent()) {
-                        position++;
-                        continue;
-                    }
-                    break;
-                }
-                return new Insertion(position, info.indent() + 2, length);
-            }
+        if (!errors.isEmpty()) {
+            throw new ZeroException(errors);
         }
-        return new Insertion(lines.size(), 0, 0);
-    }
-
-    private static Map<String, LineInfo> index(List<String> lines) {
-        Map<String, LineInfo> paths = new LinkedHashMap<>();
-        Deque<LineInfo> stack = new ArrayDeque<>();
-        for (int lineNumber = 0; lineNumber < lines.size(); lineNumber++) {
-            String line = stripComment(lines.get(lineNumber));
-            if (line.isBlank()) {
-                continue;
-            }
-            Matcher matcher = KEY_LINE.matcher(line);
-            if (!matcher.matches()) {
-                continue;
-            }
-            int indent = matcher.group(1).length();
-            String key = matcher.group(2);
-            String rest = matcher.group(3).trim();
-            while (!stack.isEmpty() && stack.peek().indent() >= indent) {
-                stack.pop();
-            }
-            String path = stack.isEmpty() ? key : stack.peek().path() + "." + key;
-            LineInfo info = new LineInfo(lineNumber, indent, path);
-            paths.put(path, info);
-            if (rest.isEmpty()) {
-                stack.push(info);
-            }
-        }
-        return paths;
-    }
-
-    private static String stripComment(String line) {
-        boolean inSingle = false;
-        boolean inDouble = false;
-        for (int index = 0; index < line.length(); index++) {
-            char current = line.charAt(index);
-            if (current == '\'' && !inDouble) {
-                inSingle = !inSingle;
-            } else if (current == '"' && !inSingle) {
-                inDouble = !inDouble;
-            } else if (current == '#' && !inSingle && !inDouble) {
-                return line.substring(0, index);
-            }
-        }
-        return line;
-    }
-
-    private static int indentOf(String line) {
-        int indent = 0;
-        while (indent < line.length() && line.charAt(indent) == ' ') {
-            indent++;
-        }
-        return indent;
-    }
-
-    private static List<String> block(String[] parts, Object value, String comment, int indent) {
-        List<String> block = new ArrayList<>();
-        for (int index = 0; index < parts.length - 1; index++) {
-            block.add(" ".repeat(indent + index * 2) + parts[index] + ":");
-        }
-        int leafIndent = indent + Math.max(0, parts.length - 1) * 2;
-        if (comment != null && !comment.isBlank()) {
-            block.add(" ".repeat(leafIndent) + "# " + comment);
-        }
-        block.add(
-                " ".repeat(leafIndent)
-                        + parts[parts.length - 1]
-                        + ": "
-                        + ConfigValues.yamlValue(value));
-        return block;
-    }
-
-    private static void writeAtomically(Path file, List<String> lines) {
-        try {
-            Path parent = file.getParent();
-            if (parent != null) {
-                Files.createDirectories(parent);
-            }
-            Path temporary =
-                    Files.createTempFile(
-                            parent == null ? file.toAbsolutePath().getParent() : parent,
-                            file.getFileName().toString(),
-                            ".tmp");
-            try {
-                Files.write(temporary, lines, StandardCharsets.UTF_8);
-                try {
-                    Files.move(
-                            temporary,
-                            file,
-                            StandardCopyOption.REPLACE_EXISTING,
-                            StandardCopyOption.ATOMIC_MOVE);
-                } catch (AtomicMoveNotSupportedException failure) {
-                    Files.move(temporary, file, StandardCopyOption.REPLACE_EXISTING);
-                }
-            } finally {
-                Files.deleteIfExists(temporary);
-            }
-        } catch (IOException failure) {
-            throw fail(ErrorCode.CONFIG_NOT_WRITABLE, "cannot write " + file, failure);
-        }
+        YamlConfigWriter.writeValues(file, values, comments, converters);
     }
 
     private static ZeroException fail(ErrorCode code, String message) {
@@ -484,10 +368,4 @@ public final class YamlConfigBinder {
     }
 
     private record FieldBinding(Field field, String path, String comment, Type type) {}
-
-    private record MissingEntry(String path, Object value, String comment) {}
-
-    private record LineInfo(int line, int indent, String path) {}
-
-    private record Insertion(int position, int indent, int depth) {}
 }

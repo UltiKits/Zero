@@ -37,13 +37,15 @@ public final class KitCommand {
     @Subcommand("give")
     public void give(@Sender Player player) {
         String owner = player.getUniqueId().toString();
-        Optional<Kit> kit =
-                zero.data(Kit.class).query(Query.where("owner", owner)).stream().findFirst();
+        Optional<Kit> kit = zero.data(Kit.class).findFirst(Query.where("owner", owner));
         if (kit.isEmpty()) {
             messages.send(player, messages.key("kit.missing"));
             return;
         }
         player.getInventory().addItem(Items.decode(kit.get().icon()));
         messages.send(player, messages.key("kit.given"));
+        // Titles go through the same catalog and locale chain as chat and the action bar.
+        messages.sendTitle(
+                player, messages.key("kit.title"), messages.key("kit.subtitle"));
     }
 }

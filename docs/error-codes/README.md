@@ -1,6 +1,6 @@
 # Error codes
 
-Status: active. Baseline: `0.3.0` (M7). Owner: diagnostics owner. Review: every new code and
+Status: active. Baseline: `0.4.0` (M8). Owner: diagnostics owner. Review: every new code and
 every release.
 
 Every diagnostic carries a stable `ZERO-NNNN` code. Declaration errors are aggregated and reported
@@ -40,7 +40,7 @@ documented but not yet emitted.
 | `ZERO-1201` | active | Command registered after activation | A command is added after the activation window | Declare it before `enable()` and restart | PaperCommandInstallerTest |
 | `ZERO-2101` | active | Duplicate configuration key | The same path exists as both a nested and a flat key | Keep one spelling and remove the other | YamlConfigBinderTest |
 | `ZERO-2102` | active | Configuration validation failed | A field violates a range, pattern, size or nullability constraint, or the file cannot be parsed | Fix the value or the constraint | YamlConfigBinderTest, ZeroIntegrationTest |
-| `ZERO-2103` | planned | Configuration file not writable | The file or directory denies writes | Fix permissions or the path | planned (0.4.0 test) |
+| `ZERO-2103` | active | Configuration file not writable | The file or directory denies writes, including a failed `ConfigModel.save()` | Fix permissions or the path | YamlConfigBinderTest |
 | `ZERO-3101` | active | Illegal table name | A table name is empty or contains characters outside `[a-z0-9_]` | Rename the table | DataStoreTest |
 | `ZERO-3102` | active | Data file is corrupt | JSON parsing fails at startup | Restore the renamed `.corrupt-*` file | DataStoreTest |
 | `ZERO-3103` | active | Atomic write failed | The temporary file cannot be written or renamed | Check disk space and permissions | DataStoreTest |
@@ -49,8 +49,9 @@ documented but not yet emitted.
 | `ZERO-3104` | active | Data write timed out | A flush exceeded the configured timeout | Raise the timeout or reduce the write batch | DataStoreTest |
 | `ZERO-4101` | active | Circular dependency | The container found a constructor or field cycle | Break the cycle with a value object or a different ownership | ContainerTest |
 | `ZERO-4102` | active | Ambiguous implementation | Several beans match an injection point without a unique `@Priority` or `@Name` | Disambiguate the injection | ContainerTest |
-| `ZERO-4103` | active | Inaccessible or invalid component constructor | A component has no usable constructor, injects a missing bean, or declares an invalid injection point | Fix the component declaration | ContainerTest |
-| `ZERO-5001` | planned | Close called off the main thread | `close()` runs outside the global thread | Call it from `onDisable` | planned (0.4.0 test) |
+| `ZERO-4103` | active | Inaccessible or invalid component constructor | A component has no usable constructor, injects a missing bean, declares an invalid injection point, or carries an invalid `@Scheduled` declaration (both or neither timing source, an unregistered key, a non-positive resolved period, or a provider that throws) | Fix the component or schedule declaration, and register the provider through `ZeroBuilder.scheduleTicks` | ContainerTest, ScheduledTasksTest, ZeroSchedulingKeyTest |
+| `ZERO-4104` | active | Invalid player cache field | A `@PlayerCache` field is not `Map<UUID, ?>`, `Set<UUID>` or `Map<?, UUID>`, is null, is static, is also `@Autowired`, or cannot be purged | Declare an initialized mutable collection with a UUID key, element or value | PlayerCacheRegistryTest |
+| `ZERO-5001` | active | Lifecycle operation called off the main thread | `close()` or `reload()` runs outside the global thread | Call it from `onDisable` or the server thread | ZeroReloadAndCacheTest |
 | `ZERO-5002` | active | Service used after close | A container, scheduler, UI or data call runs after `close()` | Keep a live instance or re-create it | ContainerTest |
 | `ZERO-5003` | planned | Unsupported Paper version | The server is outside the supported baseline | Run Paper 26.3 with Java 25 | planned (version probe) |
 | `ZERO-5004` | active | Message catalog missing or invalid | A configured catalog directory or file cannot be loaded | Add the catalog or fix the path | PaperTextBackendTest |

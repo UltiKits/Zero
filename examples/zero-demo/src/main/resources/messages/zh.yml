@@ -12,6 +12,8 @@ kit:
   empty: "<red>请先手持一件物品。"
   given: "<green>已取回保存的物品。"
   missing: "<red>你还没有保存过物品。"
+  title: "<green>已取回套装"
+  subtitle: "<gray>保存的物品已回到背包。"
 
 home:
   saved: "<green>已保存home <white><name></white>。"
@@ -21,4 +23,5 @@ home:
   limit: "<red>最多只能保存 <white><max></white> 个home。"
   list-header: "<gold>你有 <white><count></white> 个home："
   list-line: "<gray> - <white><name></white>"
+  selected: "<green>已选择 <white><name></white>。"
   deleted: "<green>已删除home <white><name></white>。"

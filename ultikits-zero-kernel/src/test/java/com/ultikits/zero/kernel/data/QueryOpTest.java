@@ -56,4 +56,26 @@ class QueryOpTest {
         assertThatThrownBy(() -> Query.all().and("score", null, 1))
                 .isInstanceOf(NullPointerException.class);
     }
+
+    @Test
+    void theWindowIsValidatedAndPreservedByFurtherComposition() {
+        Query query = Query.where("name", "Ada").offset(5).limit(10).orderBy("score");
+        assertThat(query.offset()).isEqualTo(5);
+        assertThat(query.limit()).hasValue(10);
+        assertThat(query.and("tier", "gold").offset()).isEqualTo(5);
+        assertThat(query.and("tier", "gold").limit()).hasValue(10);
+        assertThat(query.orderByDesc("tier").offset()).isEqualTo(5);
+        assertThatThrownBy(() -> Query.all().offset(-1))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> Query.all().limit(0)).isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void likeNeedsANonEmptyStringPattern() {
+        assertThat(Query.where("name", Query.Op.LIKE, "A%").conditions()).hasSize(1);
+        assertThatThrownBy(() -> Query.where("name", Query.Op.LIKE, 1))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> Query.where("name", Query.Op.LIKE, ""))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
 }

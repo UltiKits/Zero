@@ -17,6 +17,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.logging.Logger;
 import org.bukkit.Material;
@@ -145,6 +146,67 @@ class PaperUiBackendTest {
                         .onCancel(value -> {})
                         .build());
         assertThat(presenter.shown).hasSize(1);
+    }
+
+    @Test
+    void refreshingButtonsKeepTheMenuOpenAndRenderInPlace() {
+        PlayerMock player = server.addPlayer("Rae");
+        AtomicBoolean clicked = new AtomicBoolean();
+        com.ultikits.zero.game.item.ItemSpec filled =
+                com.ultikits.zero.game.item.Items.builder(Material.EMERALD).build();
+        Menu menu =
+                Menu.builder(Text.plain("Refresh"), 1)
+                        .button(
+                                0,
+                                Button.refresh(
+                                        com.ultikits.zero.game.item.Items.builder(Material.STONE)
+                                                .build(),
+                                        viewer -> {
+                                            clicked.set(true);
+                                            backend.update(
+                                                    viewer,
+                                                    Menu.builder(Text.plain("Refresh"), 1)
+                                                            .button(1, Button.of(filled, p -> {}))
+                                                            .build());
+                                        }))
+                        .build();
+        backend.open(player, menu);
+        player.simulateInventoryClick(0);
+
+        assertThat(clicked).isTrue();
+        assertThat(backend.isOpen(player)).isTrue();
+        assertThat(backend.current(player).orElseThrow().button(1)).isPresent();
+    }
+
+    @Test
+    void sessionsCanBeInspectedAndClosed() {
+        PlayerMock player = server.addPlayer("Ivy");
+        assertThat(backend.isOpen(player)).isFalse();
+        assertThat(backend.current(player)).isEmpty();
+
+        backend.open(player, Menu.builder(Text.plain("Menu"), 1).build());
+        assertThat(backend.isOpen(player)).isTrue();
+        assertThat(backend.current(player)).isPresent();
+
+        backend.close(player);
+        assertThat(backend.isOpen(player)).isFalse();
+        assertThat(backend.current(player)).isEmpty();
+    }
+
+    @Test
+    void formCancelRunsTheConfiguredAction() {
+        PlayerMock player = server.addPlayer("Nina");
+        AtomicBoolean cancelled = new AtomicBoolean();
+        backend.form(
+                player,
+                Form.builder(Text.plain("Cancel"))
+                        .text("name", Text.plain("Name"), false)
+                        .onCancel(viewer -> cancelled.set(true))
+                        .onSubmit(values -> {})
+                        .build());
+
+        presenter.shown.get(0).onCancel().run();
+        assertThat(cancelled).isTrue();
     }
 
     @Test

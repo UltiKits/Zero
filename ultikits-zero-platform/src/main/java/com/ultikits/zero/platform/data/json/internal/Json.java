@@ -5,7 +5,10 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-/** Minimal JSON codec for the item snapshot; avoids a runtime Gson dependency. */
+/**
+ * Minimal JSON codec for the data store; avoids a runtime Gson dependency. The item slice keeps an
+ * equivalent copy because a public type or a cross-slice {@code .internal} import is forbidden.
+ */
 final class Json {
 
     private Json() {}

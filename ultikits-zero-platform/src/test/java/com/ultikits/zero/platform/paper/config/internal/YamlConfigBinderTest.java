@@ -7,6 +7,7 @@ import com.ultikits.zero.kernel.config.ConfigFile;
 import com.ultikits.zero.kernel.config.ConfigModel;
 import com.ultikits.zero.kernel.config.Entry;
 import com.ultikits.zero.kernel.config.Range;
+import com.ultikits.zero.kernel.config.spi.ConfigConverter;
 import com.ultikits.zero.kernel.runtime.ErrorCode;
 import com.ultikits.zero.kernel.runtime.ZeroException;
 import java.io.IOException;
@@ -15,8 +16,12 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import org.bukkit.Material;
+import org.bukkit.NamespacedKey;
+import org.bukkit.World;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -199,6 +204,114 @@ class YamlConfigBinderTest {
                                         .isEqualTo(ErrorCode.CONFIG_VALIDATION_FAILED));
     }
 
+    @Test
+    void customConvertersReadScalarsAndCollections() throws IOException {
+        Files.writeString(
+                file,
+                "custom:\n  color: \"#aabbcc\"\n  palette:\n    - \"#111111\"\n    - \"#222222\"\n",
+                StandardCharsets.UTF_8);
+        CustomConfig config = new CustomConfig();
+        new YamlConfigBinder(plugin, Map.of(Hex.class, HEX)).bind(config, CustomConfig.class);
+
+        assertThat(config.color().value).isEqualTo("#aabbcc");
+        assertThat(config.palette())
+                .extracting(hex -> hex.value)
+                .containsExactly("#111111", "#222222");
+    }
+
+    @Test
+    void aConverterFailureIsReportedWithThePath() throws IOException {
+        Files.writeString(file, "custom:\n  color: red\n", StandardCharsets.UTF_8);
+        assertThatThrownBy(
+                        () ->
+                                new YamlConfigBinder(plugin, Map.of(Hex.class, HEX))
+                                        .bind(new CustomConfig(), CustomConfig.class))
+                .isInstanceOf(ZeroException.class)
+                .satisfies(
+                        failure ->
+                                assertThat(((ZeroException) failure).code())
+                                        .isEqualTo(ErrorCode.CONFIG_VALIDATION_FAILED));
+    }
+
+    @Test
+    void saveWritesCurrentValuesAndPreservesCommentsAndUnknownKeys() throws IOException {
+        Files.writeString(
+                file,
+                "# top comment\nshop:\n  max-items: 2 # inline\n  enabled: false\nunknown: keep\n",
+                StandardCharsets.UTF_8);
+        DemoConfig config = new DemoConfig();
+        new YamlConfigBinder(plugin).bind(config, DemoConfig.class);
+
+        config.maxItems(42);
+        config.enabled(true);
+        config.save();
+
+        String written = readFile();
+        assertThat(written).contains("# top comment").contains("unknown: keep");
+        assertThat(written).contains("max-items: 42 # inline").contains("enabled: true");
+
+        DemoConfig reloaded = new DemoConfig();
+        new YamlConfigBinder(plugin).bind(reloaded, DemoConfig.class);
+        assertThat(reloaded.maxItems()).isEqualTo(42);
+        assertThat(reloaded.enabled()).isTrue();
+    }
+
+    @Test
+    void saveValidatesBeforeWriting() throws IOException {
+        Files.writeString(
+                file, "shop:\n  max-items: 2\n  enabled: false\n", StandardCharsets.UTF_8);
+        DemoConfig config = new DemoConfig();
+        new YamlConfigBinder(plugin).bind(config, DemoConfig.class);
+        String before = readFile();
+
+        config.maxItems(0);
+        assertThatThrownBy(config::save).isInstanceOf(ZeroException.class);
+        assertThat(readFile()).isEqualTo(before);
+    }
+
+    @Test
+    void saveFailsBeforeBinding() {
+        assertThatThrownBy(() -> new DemoConfig().save()).isInstanceOf(IllegalStateException.class);
+    }
+
+    @Test
+    void saveReportsAnUnwritableFile() throws IOException {
+        Files.writeString(
+                file, "shop:\n  max-items: 2\n  enabled: false\n", StandardCharsets.UTF_8);
+        DemoConfig config = new DemoConfig();
+        new YamlConfigBinder(plugin).bind(config, DemoConfig.class);
+        Files.delete(file);
+        Files.createDirectory(file);
+
+        assertThatThrownBy(config::save)
+                .isInstanceOf(ZeroException.class)
+                .satisfies(
+                        failure ->
+                                assertThat(((ZeroException) failure).code())
+                                        .isEqualTo(ErrorCode.CONFIG_NOT_WRITABLE));
+    }
+
+    @Test
+    void bukkitValueTypesAreReadAndWritten() throws IOException {
+        MockBukkit.getMock().addSimpleWorld("world");
+        Files.writeString(
+                file,
+                "bukkit:\n  material: DIAMOND\n  key: \"minecraft:stone\"\n  world: \"world\"\n",
+                StandardCharsets.UTF_8);
+        BukkitConfig config = new BukkitConfig();
+        new YamlConfigBinder(plugin).bind(config, BukkitConfig.class);
+
+        assertThat(config.material()).isEqualTo(Material.DIAMOND);
+        assertThat(config.key()).isEqualTo(NamespacedKey.minecraft("stone"));
+        assertThat(config.world()).isNotNull();
+        assertThat(config.world().getName()).isEqualTo("world");
+
+        config.save();
+        String written = readFile();
+        assertThat(written).contains("material: DIAMOND").contains("key: minecraft:stone");
+        assertThat(written).contains("world: world");
+    }
+
     private String readFile() {
         try {
             return Files.readString(file, StandardCharsets.UTF_8);
@@ -258,6 +371,74 @@ class YamlConfigBinderTest {
         }
     }
 
+    public static final class Hex {
+
+        private final String value;
+
+        Hex(String value) {
+            this.value = value;
+        }
+    }
+
+    private static final ConfigConverter<Hex> HEX =
+            new ConfigConverter<>() {
+                @Override
+                public Hex read(Object raw) {
+                    if (!(raw instanceof String value) || !value.matches("#[0-9a-fA-F]{6}")) {
+                        throw new IllegalArgumentException("expected a hex color");
+                    }
+                    return new Hex(value);
+                }
+
+                @Override
+                public Object write(Hex value) {
+                    return value.value;
+                }
+            };
+
+    @ConfigFile("config.yml")
+    public static final class CustomConfig extends ConfigModel {
+
+        @Entry(path = "custom.color")
+        private Hex color = new Hex("#000000");
+
+        @Entry(path = "custom.palette")
+        private List<Hex> palette = List.of(new Hex("#ffffff"));
+
+        Hex color() {
+            return color;
+        }
+
+        List<Hex> palette() {
+            return palette;
+        }
+    }
+
+    @ConfigFile("config.yml")
+    public static final class BukkitConfig extends ConfigModel {
+
+        @Entry(path = "bukkit.material")
+        private Material material = Material.STONE;
+
+        @Entry(path = "bukkit.key")
+        private NamespacedKey key = NamespacedKey.minecraft("stone");
+
+        @Entry(path = "bukkit.world")
+        private World world;
+
+        Material material() {
+            return material;
+        }
+
+        NamespacedKey key() {
+            return key;
+        }
+
+        World world() {
+            return world;
+        }
+    }
+
     @ConfigFile("config.yml")
     public static final class DemoConfig extends ConfigModel {
 
@@ -274,6 +455,14 @@ class YamlConfigBinderTest {
 
         boolean enabled() {
             return enabled;
+        }
+
+        void maxItems(int value) {
+            this.maxItems = value;
+        }
+
+        void enabled(boolean value) {
+            this.enabled = value;
         }
     }
 }

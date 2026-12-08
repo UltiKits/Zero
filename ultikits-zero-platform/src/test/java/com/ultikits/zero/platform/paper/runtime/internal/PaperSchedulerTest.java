@@ -55,7 +55,8 @@ class PaperSchedulerTest {
 
     @Test
     void syncSchedulesImmediatelyOnTheGlobalThread() {
-        scheduler.sync(() -> {});
+        TaskHandle sync = scheduler.sync(() -> {});
+        assertThat(sync).isNotNull();
         FakeTask task = backend.last();
         assertThat(task.delay).isZero();
         assertThat(task.async).isFalse();

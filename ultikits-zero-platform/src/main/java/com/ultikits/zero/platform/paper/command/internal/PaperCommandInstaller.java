@@ -4,6 +4,7 @@ import com.ultikits.zero.game.command.SuggestionProvider;
 import com.ultikits.zero.game.runtime.Scheduler;
 import com.ultikits.zero.game.text.Messages;
 import com.ultikits.zero.kernel.command.ArgumentType;
+import com.ultikits.zero.kernel.command.annotation.UsageLimit;
 import com.ultikits.zero.kernel.runtime.Diagnostics;
 import com.ultikits.zero.kernel.runtime.ErrorCode;
 import com.ultikits.zero.kernel.runtime.ZeroException;
@@ -19,6 +20,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.IntSupplier;
 import java.util.logging.Level;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
@@ -42,8 +44,10 @@ public final class PaperCommandInstaller {
     private final Messages messages;
     private final CommandCompiler compiler;
     private final Map<String, SuggestionProvider> suggestions;
+    private final Map<String, IntSupplier> cooldownProviders;
     private final List<ZeroCommand> installed = new ArrayList<>();
-    private final Map<String, Long> cooldowns = new ConcurrentHashMap<>();
+    private final Map<String, Long> cooldownStamps = new ConcurrentHashMap<>();
+    private final Set<String> activeRoutes = ConcurrentHashMap.newKeySet();
     private final Set<TaskHandle> asyncTasks = ConcurrentHashMap.newKeySet();
     private boolean installedOnce;
 
@@ -52,12 +56,14 @@ public final class PaperCommandInstaller {
             Scheduler scheduler,
             Messages messages,
             Map<Class<?>, ArgumentType<?>> customTypes,
-            Map<String, SuggestionProvider> suggestions) {
+            Map<String, SuggestionProvider> suggestions,
+            Map<String, IntSupplier> cooldownProviders) {
         this.plugin = plugin;
         this.scheduler = scheduler;
         this.messages = messages;
-        this.compiler = new CommandCompiler(customTypes, suggestions);
+        this.compiler = new CommandCompiler(customTypes, suggestions, cooldownProviders.keySet());
         this.suggestions = Map.copyOf(suggestions);
+        this.cooldownProviders = Map.copyOf(cooldownProviders);
     }
 
     /** Compiles and registers every command; returns the number of routes. */
@@ -127,7 +133,8 @@ public final class PaperCommandInstaller {
             command.unregister(commandMap);
         }
         installed.clear();
-        cooldowns.clear();
+        cooldownStamps.clear();
+        activeRoutes.clear();
         for (TaskHandle task : asyncTasks) {
             task.cancel();
         }
@@ -177,56 +184,98 @@ public final class PaperCommandInstaller {
             feedback(sender, failure);
             return true;
         }
-        // The cooldown is stamped only after the arguments bind, so a malformed invocation never
-        // locks the sender out of the route.
-        if (!checkCooldown(command, route, sender)) {
+        String usageKey = acquireUsage(command, route, sender);
+        if (usageKey == null) {
+            busy(command, route, sender);
             return true;
         }
+        try {
+            // The cooldown is stamped only after the arguments bind, so a malformed invocation
+            // never locks the sender out of the route. A busy rejection happens before this point
+            // and therefore never consumes the cooldown.
+            if (!checkCooldown(command, route, sender)) {
+                releaseUsage(usageKey);
+                return true;
+            }
 
-        Runnable action =
-                () -> {
-                    try {
-                        route.invoke(arguments);
-                    } catch (RuntimeException failure) {
-                        CommandFailure reported =
-                                failure instanceof CommandFailure commandFailure
-                                        ? commandFailure
-                                        : new CommandFailure(
-                                                ErrorCode.COMMAND_EXECUTION_FAILED,
-                                                "Command method failed: "
-                                                        + failure.getClass().getSimpleName(),
-                                                failure);
-                        logFailure(reported);
-                        if (route.async()) {
-                            scheduler.sync(() -> feedback(sender, reported));
-                        } else {
-                            feedback(sender, reported);
+            Runnable action =
+                    () -> {
+                        try {
+                            route.invoke(arguments);
+                        } catch (RuntimeException failure) {
+                            CommandFailure reported =
+                                    failure instanceof CommandFailure commandFailure
+                                            ? commandFailure
+                                            : new CommandFailure(
+                                                    ErrorCode.COMMAND_EXECUTION_FAILED,
+                                                    "Command method failed: "
+                                                            + failure.getClass().getSimpleName(),
+                                                    failure);
+                            logFailure(reported);
+                            if (route.async()) {
+                                scheduler.sync(() -> feedback(sender, reported));
+                            } else {
+                                feedback(sender, reported);
+                            }
+                        } finally {
+                            releaseUsage(usageKey);
                         }
-                    }
-                };
+                    };
 
-        if (route.async()) {
-            messages.sendOrDefault(
-                    sender, messages.key("command.processing"), Text.plain("Processing..."));
-            AtomicReference<TaskHandle> reference = new AtomicReference<>();
-            TaskHandle handle =
-                    scheduler.runAsync(
-                            () -> {
-                                try {
-                                    action.run();
-                                } finally {
-                                    TaskHandle current = reference.get();
-                                    if (current != null) {
-                                        asyncTasks.remove(current);
+            if (route.async()) {
+                messages.sendOrDefault(
+                        sender, messages.key("command.processing"), Text.plain("Processing..."));
+                AtomicReference<TaskHandle> reference = new AtomicReference<>();
+                TaskHandle handle =
+                        scheduler.runAsync(
+                                () -> {
+                                    try {
+                                        action.run();
+                                    } finally {
+                                        TaskHandle current = reference.get();
+                                        if (current != null) {
+                                            asyncTasks.remove(current);
+                                        }
                                     }
-                                }
-                            });
-            reference.set(handle);
-            asyncTasks.add(handle);
-        } else {
-            action.run();
+                                });
+                reference.set(handle);
+                asyncTasks.add(handle);
+            } else {
+                action.run();
+            }
+            return true;
+        } catch (RuntimeException schedulingFailure) {
+            releaseUsage(usageKey);
+            throw schedulingFailure;
         }
-        return true;
+    }
+
+    private String acquireUsage(
+            CompiledCommand command, CompiledRoute route, CommandSender sender) {
+        UsageLimit.Scope scope = route.usageLimit();
+        if (scope == null) {
+            return "";
+        }
+        String key =
+                scope == UsageLimit.Scope.ALL
+                        ? command.name() + "|" + route.path()
+                        : senderKey(sender) + "|" + command.name() + "|" + route.path();
+        return activeRoutes.add(key) ? key : null;
+    }
+
+    private void releaseUsage(String key) {
+        if (!key.isEmpty()) {
+            activeRoutes.remove(key);
+        }
+    }
+
+    private void busy(CompiledCommand command, CompiledRoute route, CommandSender sender) {
+        messages.sendOrDefault(
+                sender,
+                messages.key("command.busy"),
+                Text.plain("This command is already running."),
+                Arg.string("command", command.name()),
+                Arg.string("route", route.path()));
     }
 
     List<String> complete(CompiledCommand command, CommandSender sender, String[] args) {
@@ -343,25 +392,41 @@ public final class PaperCommandInstaller {
 
     private boolean checkCooldown(
             CompiledCommand command, CompiledRoute route, CommandSender sender) {
-        if (route.cooldownSeconds() <= 0) {
+        int seconds = route.cooldownSeconds();
+        if (!route.cooldownKey().isEmpty()) {
+            IntSupplier provider = cooldownProviders.get(route.cooldownKey());
+            try {
+                seconds = provider == null ? 0 : provider.getAsInt();
+            } catch (RuntimeException failure) {
+                CommandFailure reported =
+                        new CommandFailure(
+                                ErrorCode.COMMAND_EXECUTION_FAILED,
+                                "Cannot resolve cooldown '" + route.cooldownKey() + "'",
+                                failure);
+                logFailure(reported);
+                feedback(sender, reported);
+                return false;
+            }
+        }
+        if (seconds <= 0) {
             return true;
         }
         String key = senderKey(sender) + "|" + command.name() + "|" + route.path();
         long now = System.currentTimeMillis();
-        Long last = cooldowns.get(key);
+        Long last = cooldownStamps.get(key);
         if (last != null) {
-            long remaining = route.cooldownSeconds() * 1000L - (now - last);
+            long remaining = seconds * 1000L - (now - last);
             if (remaining > 0) {
-                long seconds = (remaining + 999) / 1000;
+                long wait = (remaining + 999) / 1000;
                 messages.sendOrDefault(
                         sender,
                         messages.key("command.cooldown"),
-                        Text.plain("Wait " + seconds + "s before using this again."),
-                        Arg.number("seconds", seconds));
+                        Text.plain("Wait " + wait + "s before using this again."),
+                        Arg.number("seconds", wait));
                 return false;
             }
         }
-        cooldowns.put(key, now);
+        cooldownStamps.put(key, now);
         return true;
     }
 

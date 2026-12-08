@@ -1,6 +1,6 @@
 # Compatibility policy
 
-Status: pre-1.0. Baseline: `0.3.0` (M7 developer-experience completion). Owner: release owner. Review: every release.
+Status: pre-1.0. Baseline: `0.4.0` (M8 API and developer-experience gap closure). Owner: release owner. Review: every release.
 
 This file is the single source of truth for **what is promised**. The design document explains why;
 this page states the contract and the non-goals.
@@ -19,13 +19,15 @@ test matrix and a separate decision; adding a version range without a matrix is 
 
 ## 2. Status of the public API
 
-`0.3.0` exposes a **provisional** public surface: 61 top-level types covering `Zero`/`ZeroBuilder`/
+`0.4.0` exposes an **experimental** public surface: 66 top-level types covering `Zero`/`ZeroBuilder`/
 `ZeroPlugin`, commands, configuration, messages, items, data and UI, listed in
-`compatibility/api-index.json`. The data contracts moved to `com.ultikits.zero.kernel.data` and
+`compatibility/api-index.json`, which is also the single source for each type's API status. The data contracts moved to `com.ultikits.zero.kernel.data` and
 `Entity` is now generic (`Entity<String>` or `Entity<Long>`); this is a `0.2.0` breaking change.
 `0.2.0` also adds `LocaleResolver` and `ClickKind`, item stack codecs, query operators and typed
-dialog inputs. ADR-0010 raises the budget to 100 types; the index is the source of truth and
-exceeding 100 types fails the build.
+dialog inputs. `0.4.0` adds `UsageLimit`, `ConfigConverter`, `PlayerCache`, `ReloadReport` and
+`PagedMenu` and fills the deferred command, configuration, data, UI and runtime behaviours in
+§2.1–§2.4. ADR-0010 raises the budget to 100 types; the index is the source of truth and exceeding
+100 types fails the build.
 Semver is not promised before 1.0: names may change in a minor release, but a public type is never
 removed without a deprecation note and a changelog entry.
 
@@ -43,6 +45,16 @@ removed without a deprecation note and a changelog entry.
   logged as execution failures.
 - `ZeroPlugin` closes its instance when `onZeroEnabled` or `onZeroDisabled` throws; `ZeroBuilder`
   rejects duplicate argument parsers and suggestion keys instead of silently replacing them.
+- `@UsageLimit(SENDER)` refuses a second invocation from the same sender while one is in flight;
+  `@UsageLimit(ALL)` refuses it for every sender, console included. The refusal is non-blocking: the
+  sender receives `command.busy` and the invocation counts as handled. The lock is released when the
+  route returns, throws or its asynchronous task completes; it is not a queue and never blocks the
+  server thread. A busy refusal does not consume the cooldown.
+- `@Cooldown` takes either a literal `value` (seconds) or a `key` registered through
+  `ZeroBuilder.cooldown(String, IntSupplier)`. A key is resolved on every invocation, so a value read
+  from configuration applies after a reload; a resolved value of zero or less disables the cooldown
+  for that invocation. A provider that throws is reported as `ZERO-1106` and the invocation is
+  refused.
 
 ### 2.2 Configuration and text
 
@@ -54,6 +66,24 @@ removed without a deprecation note and a changelog entry.
   `Messages.render` merges them with call-site arguments; a call-site argument with the same name
   overrides the embedded one. Arguments survive item snapshots through `Items.encode` and
   `Items.read`.
+- A registered `ConfigConverter` takes precedence over the built-in conversion table for its type
+  and applies to `List<T>`/`Set<T>` elements. `read` returning null is a validation failure.
+- `ConfigModel.save()` validates every entry first; a failure writes nothing. A success replaces
+  existing values in place (preserving indentation and inline comments), appends missing keys with
+  their declared comments, preserves unknown keys, and writes atomically. A path that is currently a
+  YAML section is rejected with `ZERO-2101`; a write failure is `ZERO-2103`.
+- Built-in configuration types additionally cover `Material`, `NamespacedKey` and `World` (by name).
+- `ConfigModel.onReload()` runs after every successful reload — a direct `reload()`, `Zero.reload()`
+  or a model reloaded by the report — and never during the initial bind. The new snapshot is already
+  installed when it runs. A throwing hook is reported as a reload failure for that model; the snapshot
+  is not rolled back because the reload itself succeeded.
+- `Messages.sendTitle` renders the title and subtitle per recipient in that recipient's locale. The
+  two-argument form uses 0.5 s in, 3 s stay and 1 s out; explicit durations must not be negative. The
+  subtitle is required — pass `Text.plain("")` when only a title is wanted.
+- `Messages.has(MessageKey)`/`has(String)` report whether the loaded catalog defines the path in any
+  locale. Missing keys still render as the key and never throw.
+- `Messages.send`, `render` and `sendActionBar` accept a catalog path string in addition to a
+  `MessageKey`/`Text`; the path is resolved in the plugin namespace.
 
 ### 2.3 Data and UI
 
@@ -61,10 +91,57 @@ removed without a deprecation note and a changelog entry.
   transaction's snapshot and commits or rolls back with it.
 - `Repository.findFirst(query)` and `Repository.exists(query)` are convenience reads; they do not
   change query or index semantics.
+- `DataStore.transactionReturning(Function)` commits when the callback returns and returns its value;
+  a throw rolls back, exactly like `transaction(Consumer)`. The two are separate methods because an
+  expression lambda such as `tx -> repository.save(row)` matches both shapes and an overload would be
+  ambiguous.
 - `Menu.Builder.onClose(...)` runs once when the session ends through a player close, `UiService.close`
   or a player quit. It is not called by the in-place `UiService.update`, by the update fallback that
-  reopens the menu, or during plugin shutdown. A button action runs after the inventory is closed,
-  so the close callback may run before that action.
+  reopens the menu, or during plugin shutdown. A `Button.of(...)` action runs after the inventory is
+  closed, so the close callback may run before that action.
+- `Query.limit(int)` and `Query.offset(int)` form a result window applied after filtering and
+  ordering. `query` returns the window, `page` pages inside it, `count` ignores it and
+  `deleteAll(Query)` respects it. `Op.LIKE` compares string columns case-insensitively with `%` and
+  `_`; there is no escape character and non-string values never match.
+- `Button.refresh(...)` keeps the menu open while its action runs and is intended for
+  `UiService.update` calls; `Button.of(...)` keeps the close-first behaviour. Fill buttons created
+  by `Menu.Builder.fill(...)` are refreshing and inert.
+- `PagedMenu` reserves the last row for navigation; page numbers are clamped, an empty menu has one
+  page and a single-page menu has no navigation. Navigation uses refreshing buttons, so it re-renders
+  in place without a close/open cycle.
+- `UiService.isOpen(Player)` and `UiService.current(Player)` expose the session; the returned
+  `Menu` is the immutable value last opened or updated.
+- `Form.Builder.onCancel(...)` runs when the dialog's cancel button is pressed. A blank required
+  field is not a cancellation: the form is shown again.
+- `Form.TextField.initial` pre-fills the dialog input. It is a default, not a validation rule: a
+  cleared or blank answer is submitted as the player entered it. The three-argument constructor
+  creates a field with an empty initial value.
+- `Menu.Builder.button(row, column, ...)` places a button by position instead of a slot index; a row
+  outside `0..rows-1` or a column outside `0..8` is rejected. `Menu.Builder.fillBorder(...)` fills
+  only the outer ring (first row, last row, first and last column) with inert refreshing buttons.
+  An explicit button always wins; when both `fill` and `fillBorder` are used the border wins on the
+  perimeter.
+
+### 2.4 Runtime
+
+- `@PlayerCache` on a `@Component/@Service` field removes the quitting player's entries. The field
+  must be initialized to `Map<UUID, ?>`, `Set<UUID>` or `Map<?, UUID>`, must not be static and must
+  not also be `@Autowired`; any other shape fails activation with `ZERO-4104`. Entries are held in
+  memory only — no persistence or restore is promised, and the collection reference must not be
+  replaced after activation.
+- `Zero.reload()` runs on the server thread, reloads the catalog and every bound configuration
+  model, and returns a `ReloadReport`. A failed model keeps its previous snapshot and does not stop
+  the others; the report lists every configuration failure (catalog failures are logged). Components
+  are not rebuilt. A call off the main thread is `ZERO-5001`; a call after `close()` is `ZERO-5002`.
+- `@Scheduled` declares exactly one of a literal `period` or a `periodKey`; `delayKey` is optional.
+  A key resolves through `ZeroBuilder.scheduleTicks(String, ToIntFunction<Zero>)`, which receives the
+  running instance so it can read a bound configuration model. An unknown key, a resolved period of
+  zero or less, or a provider that throws fails activation with `ZERO-4103`. A resolved delay below
+  zero is treated as zero.
+- `Zero.reload()` re-resolves every key-bound `@Scheduled` method after the configurations reload and
+  restarts it with a fresh phase (the interval clock starts over). A provider that fails keeps the
+  previous schedule and contributes a `ZERO-4103` entry to the report; literal `@Scheduled` methods
+  are not touched.
 
 ## 3. Access modes
 
@@ -157,6 +234,7 @@ does not define the key. The reserved keys are part of the behaviour contract:
 | `command.help.header` | `command`, `description` | the generated root help |
 | `command.help.line` | `command`, `usage`, `description` | one generated route line |
 | `command.help.none` | — | a root with no visible routes |
+| `command.busy` | `command`, `route` | an `@UsageLimit` refusal |
 
 UI default labels (`Confirm`'s confirm/cancel, a form's submit/cancel) are plain English values, not
 catalog keys; pass localized `Text` values through the builders to translate them.

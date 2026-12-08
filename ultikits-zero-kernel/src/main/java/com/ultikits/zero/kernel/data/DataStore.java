@@ -2,6 +2,7 @@ package com.ultikits.zero.kernel.data;
 
 import java.util.Objects;
 import java.util.function.Consumer;
+import java.util.function.Function;
 
 /**
  * A directory of typed tables with in-memory indexes and durable JSON storage.
@@ -50,6 +51,31 @@ public interface DataStore extends AutoCloseable {
         try (Transaction transaction = transaction()) {
             work.accept(transaction);
             transaction.commit();
+        }
+    }
+
+    /**
+     * Runs the callback inside one transaction and returns its result: it commits when the callback
+     * returns normally and rolls back when it throws. Use this form when the transaction has to
+     * produce a value, such as the row it created.
+     *
+     * <p>This is a separate method rather than an overload of {@link #transaction(Consumer)}
+     * because an expression lambda such as {@code tx -> repository.save(row)} matches both shapes;
+     * an overload would make that common call ambiguous at compile time.
+     *
+     * <p>Thread affinity: {@link com.ultikits.zero.kernel.runtime.spi.Affinity#GLOBAL}.
+     *
+     * @param work the work to run inside the transaction
+     * @param <R> the produced value type
+     * @return the value returned by the callback
+     * @since 0.4.0
+     */
+    default <R> R transactionReturning(Function<? super Transaction, ? extends R> work) {
+        Objects.requireNonNull(work, "work");
+        try (Transaction transaction = transaction()) {
+            R result = work.apply(transaction);
+            transaction.commit();
+            return result;
         }
     }
 

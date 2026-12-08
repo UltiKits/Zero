@@ -14,7 +14,7 @@ public final class Heartbeat {
         this.zero = zero;
     }
 
-    @Scheduled(delay = 20, period = 1200)
+    @Scheduled(delayKey = "demo.heartbeat-delay", periodKey = "demo.heartbeat")
     void heartbeat() {
         zero.logger().fine("Zero demo heartbeat");
     }

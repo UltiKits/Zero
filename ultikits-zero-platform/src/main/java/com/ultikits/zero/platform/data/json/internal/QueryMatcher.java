@@ -37,6 +37,9 @@ final class QueryMatcher {
         if (condition.op() == Query.Op.NOT_EQUAL) {
             return !equal(metadata, type, actual, expected);
         }
+        if (condition.op() == Query.Op.LIKE) {
+            return like(actual, expected);
+        }
         Integer comparison = compare(metadata, type, actual, expected);
         if (comparison == null) {
             return false;
@@ -72,6 +75,45 @@ final class QueryMatcher {
             }
         }
         return false;
+    }
+
+    /**
+     * Case-insensitive wildcard match for string columns; {@code %} matches any sequence and {@code
+     * _} one character. Non-string values never match.
+     */
+    private static boolean like(Object actual, Object expected) {
+        if (!(actual instanceof String text) || !(expected instanceof String pattern)) {
+            return false;
+        }
+        int textIndex = 0;
+        int patternIndex = 0;
+        int star = -1;
+        int starText = 0;
+        while (textIndex < text.length()) {
+            if (patternIndex < pattern.length()
+                    && (pattern.charAt(patternIndex) == '_'
+                            || lower(pattern.charAt(patternIndex))
+                                    == lower(text.charAt(textIndex)))) {
+                textIndex++;
+                patternIndex++;
+            } else if (patternIndex < pattern.length() && pattern.charAt(patternIndex) == '%') {
+                star = patternIndex++;
+                starText = textIndex;
+            } else if (star >= 0) {
+                patternIndex = star + 1;
+                textIndex = ++starText;
+            } else {
+                return false;
+            }
+        }
+        while (patternIndex < pattern.length() && pattern.charAt(patternIndex) == '%') {
+            patternIndex++;
+        }
+        return patternIndex == pattern.length();
+    }
+
+    private static char lower(char value) {
+        return Character.toLowerCase(value);
     }
 
     private static Integer compare(

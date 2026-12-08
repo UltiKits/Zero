@@ -1,6 +1,6 @@
 # Deprecation and migration ledger
 
-Status: active. Baseline: `0.3.0`.
+Status: active. Baseline: `0.4.0`.
 
 `0.x` releases are experimental, but a public type is still never removed without a changelog entry
 and a replacement. From 1.0, removal requires `@Deprecated(forRemoval = true)`, a replacement API, a
@@ -38,6 +38,24 @@ existing consumers:
 | Transaction table opening | opening a new table inside the callback failed | the table joins the transaction snapshot |
 | Menu session | no close hook | `onClose` runs once for a real close, not for in-place update |
 | `ZeroPlugin` lifecycle | a failing callback could leave `Zero` running | the instance is closed before the failure propagates |
+
+## 0.4.0 behavior changes
+
+| Item | Before | After |
+| --- | --- | --- |
+| `Scheduler.sync` | `void` | returns the scheduled `TaskHandle`; existing call sites compile unchanged, but a binary built against 0.3.0 must be recompiled |
+| `@Cooldown` | `value()` was required and positive | `value()` defaults to `0`, `key()` selects a provider; a declaration without a positive value or a key is now rejected at activation instead of silently disabling the cooldown |
+| `Form` cancel | the cancel button ran nothing | it runs `Form.Builder.onCancel(...)`; a blank required field still re-opens the form |
+| `Query.count(Query)` | counted the result of `query(...)` | ignores `offset`/`limit`; `query(...)` applies the window and `page(...)` pages inside it |
+| `Button` click | every button closed the menu before its action | `Button.refresh(...)` keeps the menu open; `Button.of(...)` keeps the old behaviour |
+| `Zero.reload()` | no API | reloads the catalog and every bound configuration, returns `ReloadReport`, and must run on the server thread |
+| `@Scheduled` | `period` was required and only literal | `period` is optional; exactly one of `period`/`periodKey` is required, and an unknown key or a non-positive resolved period fails activation with `ZERO-4103` |
+| `@Scheduled` key-bound timing | not available | a `periodKey`/`delayKey` task is resolved at activation and re-resolved by `Zero.reload()`, which restarts it with a fresh phase; a failing provider keeps the previous schedule and appears in the report |
+| `Form.TextField` | three components | four components with `initial`; the three-argument constructor still compiles, but a binary built against `0.3.0` must be recompiled |
+| `Zero.reload()` and schedules | scheduled tasks were never touched | key-bound scheduled tasks are rescheduled; literal tasks are not |
+| `Menu.Builder` | slot-index buttons only | `button(row, column, ...)`, `fillBorder(...)` and `Form.Builder.text(..., initial)` are additive |
+
+No public type or method was removed in `0.4.0`.
 
 ## Planned for 1.0
 

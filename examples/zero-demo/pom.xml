@@ -6,7 +6,7 @@
 
     <groupId>com.example</groupId>
     <artifactId>zero-demo</artifactId>
-    <version>0.3.0</version>
+    <version>0.4.0</version>
     <packaging>jar</packaging>
 
     <name>Zero Demo</name>
@@ -17,7 +17,7 @@
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <paper.version>26.3.build.258-stable</paper.version>
         <adventure.version>5.2.0</adventure.version>
-        <zero.version>0.3.0</zero.version>
+        <zero.version>0.4.0</zero.version>
     </properties>
 
     <repositories>

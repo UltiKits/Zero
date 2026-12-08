@@ -125,6 +125,19 @@ public final class PaperUiBackend implements UiBackend, Listener {
         closeSession(player, true);
     }
 
+    @Override
+    public boolean isOpen(Player player) {
+        Objects.requireNonNull(player, "player");
+        return menus.containsKey(player.getUniqueId());
+    }
+
+    @Override
+    public java.util.Optional<Menu> current(Player player) {
+        Objects.requireNonNull(player, "player");
+        MenuHolder holder = menus.get(player.getUniqueId());
+        return holder == null ? java.util.Optional.empty() : java.util.Optional.of(holder.menu());
+    }
+
     private void closeSession(Player player, boolean notifyClose) {
         Objects.requireNonNull(player, "player");
         MenuHolder holder = menus.remove(player.getUniqueId());
@@ -211,7 +224,12 @@ public final class PaperUiBackend implements UiBackend, Listener {
                             }
                             runSafely(() -> form.onSubmit().accept(answers), "form");
                         },
-                        () -> {},
+                        () -> {
+                            if (!running) {
+                                return;
+                            }
+                            runSafely(() -> form.onCancel().accept(player), "form cancellation");
+                        },
                         () -> form(player, form)));
     }
 
@@ -232,6 +250,14 @@ public final class PaperUiBackend implements UiBackend, Listener {
                 .button(event.getSlot())
                 .ifPresent(
                         button -> {
+                            if (button.keepsOpen()) {
+                                runSafely(() -> button.click(player, kind), "menu action");
+                                if (player.getOpenInventory().getTopInventory().getHolder()
+                                        == holder) {
+                                    player.updateInventory();
+                                }
+                                return;
+                            }
                             player.closeInventory();
                             runSafely(() -> button.click(player, kind), "menu action");
                         });

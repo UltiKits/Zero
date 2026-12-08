@@ -87,24 +87,22 @@ Remember: chest menus are `Menu`; confirmations, notices and forms are dialogs.
 
 ## Paginated menu without flicker
 
-`UiService.update` re-renders the open menu in place. Keep the row count stable and put the page
-inside the menu object:
+`PagedMenu` reserves the last row for navigation and uses `Button.refresh` with `UiService.update`,
+so a page change re-renders the open inventory instead of closing and reopening it:
 
 ```java
-void showPage(Player player, int page, List<ItemSpec> entries) {
-    Menu.Builder builder = Menu.builder(messages.key("shop.title"), 6);
-    for (int slot = 0; slot < Math.min(45, entries.size() - page * 45); slot++) {
-        ItemSpec icon = entries.get(page * 45 + slot);
-        builder.button(slot, Button.of(icon, viewer -> buy(viewer, icon)));
-    }
-    builder.button(48, Button.of(previousIcon, viewer -> showPage(viewer, page - 1, entries)));
-    builder.button(50, Button.of(nextIcon, viewer -> showPage(viewer, page + 1, entries)));
-    zero.ui().update(player, builder.build());
-}
+PagedMenu<ShopItem> shop = PagedMenu.builder(messages.key("shop.title"), 6, items)
+        .icon(item -> Items.builder(item.material()).name(item.name()).build())
+        .onSelect((player, item) -> buy(player, item))
+        .build();
+
+zero.ui().open(player, shop.view(0, zero.ui()));
 ```
 
-`update` falls back to `open` when the player has no menu or the row count changed; the inventory
-title cannot change without reopening.
+Pages are clamped, an empty list is one empty page and a one-page menu has no navigation. Override
+the two navigation slots with `previous(slot, icon)` and `next(slot, icon)` when the defaults do not
+fit. The older hand-written form still works, but remember that `Button.of` closes the menu first;
+use `Button.refresh` when the action calls `update`.
 
 ## Clean up when a menu closes
 
@@ -209,10 +207,59 @@ stored before a viewer is known need:
 ItemSpec icon = Items.builder(Material.EMERALD)
         .name(Text.of(messages.key("shop.price"), Arg.number("price", price)))
         .build();
-player.sendMessage(messages.render(player, icon.name().orElseThrow()));
+icon.name().ifPresent(name -> player.sendMessage(messages.render(player, name)));
 ```
 
 `Items.render(spec, messages, viewer)` renders such a name or lore in the viewer's locale.
+
+## Config-bound cooldown
+
+A provider reads the current configuration on every invocation, so `/reload` changes the cooldown
+without a restart:
+
+```java
+@Subcommand("buy <item>")
+@Cooldown(key = "cooldowns.buy")
+public void buy(Player player, @Arg("item") Material item) { ... }
+```
+
+```java
+builder.cooldown("cooldowns.buy", () -> config.buyCooldown());
+```
+
+A resolved value of zero or less disables the cooldown. A provider that throws is reported as a
+command failure and refuses the invocation.
+
+## Runtime settings that survive a restart
+
+`ConfigModel.save()` writes the current field values after validating them; comments and unknown
+keys survive:
+
+```java
+config.economyEnabled(false);
+config.save();          // throws ZeroException when a constraint fails; nothing is written
+```
+
+To reload the catalog and every configuration model in one call:
+
+```java
+ReloadReport report = zero.reload();
+report.failures().forEach(failure -> getLogger().warning(failure.format()));
+```
+
+## Session cache with automatic cleanup
+
+`@PlayerCache` removes the quitting player's entries from the supported collection shapes:
+
+```java
+@Component
+public final class Sessions {
+    @PlayerCache private final Map<UUID, Session> open = new ConcurrentHashMap<>();
+}
+```
+
+The field must be initialized, must not be static or `@Autowired`, and must not be replaced after
+activation. The cache is memory-only; persist durable data through a `Repository`.
 
 ## Per-player language
 
@@ -248,3 +295,153 @@ Form.builder(Text.plain("Configure"))
 
 Answers stay strings: a toggle is `"true"`/`"false"`, a number has no trailing `.0`, and a choice is
 the selected option id.
+
+## Title and subtitle without a client mod
+
+`Messages.sendTitle` renders the two parts per recipient in that recipient's language. The default
+fade times are 0.5 s in, 3 s stay and 1 s out; pass explicit `Duration`s when the moment needs its
+own pacing:
+
+```java
+messages.sendTitle(player, messages.key("shop.title"), messages.key("shop.subtitle"));
+
+messages.sendTitle(
+        player,
+        Text.parsed("<gold>Sold!"),
+        Text.plain("+<price> coins", Arg.number("price", price)),
+        Duration.ofMillis(200), Duration.ofSeconds(2), Duration.ofMillis(500));
+```
+
+The subtitle is required; pass `Text.plain("")` for a title-only moment. `Messages.has(key)` lets a
+plugin choose between its own catalog entry and a literal fallback without rendering first.
+
+## React after a configuration reload
+
+`ConfigModel.onReload()` runs after every successful reload — a direct `reload()` or a
+`Zero.reload()` — and never during activation. Its job is to invalidate state derived from the old
+values:
+
+```java
+@ConfigFile("config.yml")
+public final class ShopConfig extends ConfigModel {
+    @Entry(path = "shop.title") private String title = "Shop";
+
+    private String renderedTitle;
+
+    public String renderedTitle() {
+        if (renderedTitle == null) {
+            renderedTitle = title;
+        }
+        return renderedTitle;
+    }
+
+    @Override
+    protected void onReload() {
+        renderedTitle = null;
+    }
+}
+```
+
+Start-up work still belongs in `@PostConstruct`; the hook only sees reloads.
+
+## Tune a schedule from configuration
+
+`@Scheduled(periodKey = ...)` resolves its timing through a provider. The provider receives the
+running `Zero`, so it can read the bound configuration without a static holder:
+
+```java
+builder.scheduleTicks("shop.restock", zero -> zero.config(ShopConfig.class).restockTicks());
+
+@Component
+public final class Restock {
+    @Scheduled(periodKey = "shop.restock")
+    void tick() { ... }
+}
+```
+
+Exactly one of `period` and `periodKey` is allowed; `delayKey` is optional and a negative delay is
+treated as zero. An unknown key or a resolved period of zero or less fails activation with
+`ZERO-4103`. `Zero.reload()` re-reads the provider and restarts the task with a fresh phase, so an
+operator change applies without a restart; a provider that throws keeps the previous schedule and
+appears in the `ReloadReport`.
+
+## Reset a cooldown from a command
+
+`@Cooldown(key = ...)` reads its value from a supplier on every invocation, so the supplier is also
+the reset point:
+
+```java
+private final Map<UUID, Long> lastUse = new ConcurrentHashMap<>();
+
+builder.cooldown("shop.buy", () -> {
+    long last = lastUse.getOrDefault(playerId, 0L);
+    return (int) Math.max(0, 30 - (System.currentTimeMillis() - last) / 1000);
+});
+
+// /shop cd-reset <player>
+lastUse.remove(target.getUniqueId());
+```
+
+For a plain in-memory cooldown that Zero owns, keep the map in your service and clear the entry; no
+library call is needed.
+
+## Menu by row and column, with a border
+
+```java
+Menu menu = Menu.builder(Text.parsed("<dark_gray>Homes"), 3)
+        .fillBorder(Items.builder(Material.GRAY_STAINED_GLASS_PANE).name(Text.plain(" ")).build())
+        .button(1, 1, Items.builder(Material.RED_BED).name(Text.plain("base")).build(),
+                player -> teleportHome(player, "base"))
+        .build();
+zero.ui().open(player, menu);
+```
+
+`button(row, column, ...)` accepts `0..rows-1` and `0..8`; an explicit button always wins over the
+border and over `fill(...)`. Both fill helpers use inert refreshing buttons, so a click never closes
+the menu by accident.
+
+## Bind a Location through ConfigConverter
+
+Zero's built-in configuration types are scalars, `Material`, `NamespacedKey` and `World`. A `Location`
+is a plugin-defined value: register a converter instead of adding four fields.
+
+```java
+builder.converter(Location.class, new ConfigConverter<>() {
+    @Override
+    public Location read(String value) {
+        String[] parts = value.split(",");
+        World world = Bukkit.getWorld(parts[0]);
+        if (world == null) {
+            throw new IllegalArgumentException("unknown world: " + parts[0]);
+        }
+        return new Location(world,
+                Double.parseDouble(parts[1]), Double.parseDouble(parts[2]),
+                Double.parseDouble(parts[3]));
+    }
+
+    @Override
+    public String write(Location value) {
+        return value.getWorld().getName() + "," + value.getX() + "," + value.getY() + ","
+                + value.getZ();
+    }
+});
+```
+
+A converter applies to a scalar field and to `List<T>`/`Set<T>` elements; `read` returning `null` or
+throwing is a validation failure reported with the `file:path` location.
+
+## Apply a data component the allowlist does not cover
+
+`ItemSpec.Builder.data(...)` applies any component. It is a raw escape hatch: the component reaches
+the rendered stack but is **not** written to the JSON snapshot, so `Items.read(stack)` cannot restore
+it and the renderer has to set it again on every render.
+
+```java
+ItemSpec blade = Items.builder(Material.DIAMOND_SWORD)
+        .name(Text.parsed("<gold>Blade of Zero"))
+        .data(DataComponentTypes.RARITY, ItemRarity.EPIC)
+        .build();
+```
+
+Prefer the controlled `component(...)`/`flag(...)` methods when the component is on the allowlist —
+those survive a snapshot round-trip.

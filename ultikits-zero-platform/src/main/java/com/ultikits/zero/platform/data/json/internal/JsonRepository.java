@@ -149,17 +149,7 @@ final class JsonRepository<T extends Entity<ID>, ID> implements Repository<T, ID
     public synchronized List<T> query(Query query) {
         ensureOpen();
         Objects.requireNonNull(query, "query");
-        List<T> candidates = candidates(query);
-        List<T> result = new ArrayList<>();
-        for (T entity : candidates) {
-            if (metadata.matches(entity, query)) {
-                result.add(entity);
-            }
-        }
-        if (!query.orders().isEmpty()) {
-            result.sort(metadata.comparator(query));
-        }
-        return List.copyOf(result);
+        return List.copyOf(window(query, matching(query)));
     }
 
     @Override
@@ -183,7 +173,34 @@ final class JsonRepository<T extends Entity<ID>, ID> implements Repository<T, ID
 
     @Override
     public synchronized long count(Query query) {
-        return query(query).size();
+        ensureOpen();
+        Objects.requireNonNull(query, "query");
+        // COUNT matches the filter, not the result window.
+        return matching(query).size();
+    }
+
+    private List<T> matching(Query query) {
+        Objects.requireNonNull(query, "query");
+        List<T> candidates = candidates(query);
+        List<T> result = new ArrayList<>();
+        for (T entity : candidates) {
+            if (metadata.matches(entity, query)) {
+                result.add(entity);
+            }
+        }
+        if (!query.orders().isEmpty()) {
+            result.sort(metadata.comparator(query));
+        }
+        return result;
+    }
+
+    private static <V> List<V> window(Query query, List<V> all) {
+        int from = Math.min(query.offset(), all.size());
+        int to = all.size();
+        if (query.limit().isPresent()) {
+            to = (int) Math.min((long) from + query.limit().getAsInt(), all.size());
+        }
+        return all.subList(from, to);
     }
 
     private static <V> Page<V> pageOf(List<V> all, int index, int size) {

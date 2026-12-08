@@ -12,6 +12,7 @@ import com.ultikits.zero.kernel.command.annotation.Command;
 import com.ultikits.zero.kernel.command.annotation.Cooldown;
 import com.ultikits.zero.kernel.command.annotation.Sender;
 import com.ultikits.zero.kernel.command.annotation.Subcommand;
+import com.ultikits.zero.kernel.command.annotation.UsageLimit;
 import com.ultikits.zero.platform.paper.text.internal.PaperTextBackend;
 import java.nio.file.Path;
 import java.util.List;
@@ -51,7 +52,7 @@ class PaperCommandInstallerTest {
                         Path.of("missing"));
         installer =
                 new PaperCommandInstaller(
-                        plugin, new DirectScheduler(), messages, Map.of(), Map.of());
+                        plugin, new DirectScheduler(), messages, Map.of(), Map.of(), Map.of());
         command = new DemoCommand();
         installer.install(List.of(command));
     }
@@ -161,7 +162,7 @@ class PaperCommandInstallerTest {
         installer.uninstallAll();
         installer =
                 new PaperCommandInstaller(
-                        plugin, new DirectScheduler(), messages, Map.of(), Map.of());
+                        plugin, new DirectScheduler(), messages, Map.of(), Map.of(), Map.of());
         HelpCommand help = new HelpCommand();
         installer.install(List.of(help));
         org.bukkit.command.Command root = server.getCommandMap().getCommand("helper");
@@ -179,6 +180,101 @@ class PaperCommandInstallerTest {
 
         root.execute(server.getConsoleSender(), "demo", new String[] {"fail"});
         assertThat(command.fail.get()).isEqualTo(1);
+    }
+
+    @Test
+    void usageLimitRefusesConcurrentInvocations() {
+        PolicyCommand policy = new PolicyCommand();
+        PaperCommandInstaller policyInstaller =
+                new PaperCommandInstaller(
+                        plugin,
+                        new DirectScheduler(),
+                        messages,
+                        Map.of(),
+                        Map.of(),
+                        Map.of("dynamic", () -> 0));
+        try {
+            policyInstaller.install(List.of(policy));
+            org.bukkit.command.Command root = server.getCommandMap().getCommand("policy");
+            CommandSender console = server.getConsoleSender();
+            PlayerMock ada = server.addPlayer("Ada");
+            PlayerMock grace = server.addPlayer("Grace");
+
+            policy.reenter = () -> root.execute(console, "policy", new String[] {"shared"});
+            assertThat(root.execute(console, "policy", new String[] {"shared"})).isTrue();
+            assertThat(policy.shared.get()).isEqualTo(1);
+
+            policy.reenter = () -> root.execute(grace, "policy", new String[] {"shared"});
+            assertThat(root.execute(ada, "policy", new String[] {"shared"})).isTrue();
+            assertThat(policy.shared.get()).isEqualTo(2);
+
+            policy.reenter = () -> root.execute(grace, "policy", new String[] {"personal"});
+            assertThat(root.execute(ada, "policy", new String[] {"personal"})).isTrue();
+            assertThat(policy.personal.get()).isEqualTo(2);
+
+            policy.reenter = null;
+            assertThat(root.execute(ada, "policy", new String[] {"personal"})).isTrue();
+            assertThat(policy.personal.get()).isEqualTo(3);
+        } finally {
+            policyInstaller.uninstallAll();
+        }
+    }
+
+    @Test
+    void cooldownProviderIsReadOnEveryInvocation() {
+        java.util.concurrent.atomic.AtomicInteger seconds =
+                new java.util.concurrent.atomic.AtomicInteger();
+        PolicyCommand policy = new PolicyCommand();
+        PaperCommandInstaller policyInstaller =
+                new PaperCommandInstaller(
+                        plugin,
+                        new DirectScheduler(),
+                        messages,
+                        Map.of(),
+                        Map.of(),
+                        Map.of("dynamic", seconds::get));
+        try {
+            policyInstaller.install(List.of(policy));
+            org.bukkit.command.Command root = server.getCommandMap().getCommand("policy");
+            CommandSender console = server.getConsoleSender();
+
+            assertThat(root.execute(console, "policy", new String[] {"dynamic"})).isTrue();
+            assertThat(root.execute(console, "policy", new String[] {"dynamic"})).isTrue();
+            assertThat(policy.dynamic.get()).isEqualTo(2);
+
+            seconds.set(60);
+            assertThat(root.execute(console, "policy", new String[] {"dynamic"})).isTrue();
+            assertThat(root.execute(console, "policy", new String[] {"dynamic"})).isTrue();
+            assertThat(policy.dynamic.get()).isEqualTo(3);
+        } finally {
+            policyInstaller.uninstallAll();
+        }
+    }
+
+    @Test
+    void aFailingCooldownProviderRejectsTheInvocation() {
+        PolicyCommand policy = new PolicyCommand();
+        PaperCommandInstaller policyInstaller =
+                new PaperCommandInstaller(
+                        plugin,
+                        new DirectScheduler(),
+                        messages,
+                        Map.of(),
+                        Map.of(),
+                        Map.of(
+                                "dynamic",
+                                () -> {
+                                    throw new IllegalStateException("no config");
+                                }));
+        try {
+            policyInstaller.install(List.of(policy));
+            org.bukkit.command.Command root = server.getCommandMap().getCommand("policy");
+            assertThat(root.execute(server.getConsoleSender(), "policy", new String[] {"dynamic"}))
+                    .isTrue();
+            assertThat(policy.dynamic.get()).isZero();
+        } finally {
+            policyInstaller.uninstallAll();
+        }
     }
 
     private static final class DirectScheduler implements Scheduler {
@@ -215,8 +311,9 @@ class PaperCommandInstallerTest {
         }
 
         @Override
-        public void sync(Runnable action) {
+        public com.ultikits.zero.kernel.runtime.spi.TaskHandle sync(Runnable action) {
             action.run();
+            return new Handle();
         }
 
         private static final class Handle
@@ -314,6 +411,42 @@ class PaperCommandInstallerTest {
         @Subcommand(value = "admin", requireOp = true)
         public void admin(@Sender CommandSender sender) {
             admin.incrementAndGet();
+        }
+    }
+
+    @Command(name = "policy")
+    public static final class PolicyCommand {
+
+        private final AtomicInteger shared = new AtomicInteger();
+        private final AtomicInteger personal = new AtomicInteger();
+        private final AtomicInteger dynamic = new AtomicInteger();
+        private volatile Runnable reenter;
+
+        @Subcommand("shared")
+        @UsageLimit(UsageLimit.Scope.ALL)
+        public void shared(@Sender CommandSender sender) {
+            shared.incrementAndGet();
+            runReenter();
+        }
+
+        @Subcommand("personal")
+        @UsageLimit(UsageLimit.Scope.SENDER)
+        public void personal(@Sender CommandSender sender) {
+            personal.incrementAndGet();
+            runReenter();
+        }
+
+        @Subcommand("dynamic")
+        @Cooldown(key = "dynamic")
+        public void dynamic(@Sender CommandSender sender) {
+            dynamic.incrementAndGet();
+        }
+
+        private void runReenter() {
+            Runnable action = reenter;
+            if (action != null) {
+                action.run();
+            }
         }
     }
 

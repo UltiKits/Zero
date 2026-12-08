@@ -7,6 +7,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.function.Consumer;
 import java.util.regex.Pattern;
+import org.bukkit.entity.Player;
 
 /**
  * A dialog form: the backend prompts for each field and submits the collected values. Answers are
@@ -25,27 +26,43 @@ public final class Form {
     private final Text title;
     private final List<Field> fields;
     private final Consumer<Map<String, String>> onSubmit;
+    private final Consumer<Player> onCancel;
 
     private Form(Builder builder) {
         this.title = builder.title;
         this.fields = List.copyOf(builder.fields);
         this.onSubmit = builder.onSubmit;
+        this.onCancel = builder.onCancel;
     }
 
+    /** Starts building a form. */
     public static Builder builder(Text title) {
         return new Builder(title);
     }
 
+    /** The dialog title. */
     public Text title() {
         return title;
     }
 
+    /** The declared fields, in declaration order. */
     public List<Field> fields() {
         return fields;
     }
 
     public Consumer<Map<String, String>> onSubmit() {
         return onSubmit;
+    }
+
+    /**
+     * The action run when the player presses the cancel button; defaults to a no-op. A blank
+     * required field is not a cancellation: the form is shown again.
+     *
+     * @return the cancel action
+     * @since 0.4.0
+     */
+    public Consumer<Player> onCancel() {
+        return onCancel;
     }
 
     /** One prompt; the concrete type selects the dialog input. */
@@ -58,12 +75,27 @@ public final class Form {
         Text label();
     }
 
-    /** A free-text input. */
-    public record TextField(String key, Text label, boolean required) implements Field {
+    /**
+     * A free-text input.
+     *
+     * @param key the answer key
+     * @param label the label shown next to the input
+     * @param required whether a blank answer re-prompts
+     * @param initial the value the dialog pre-fills; an empty string leaves the input blank (the
+     *     component and the four-argument constructor were added in 0.4.0)
+     */
+    public record TextField(String key, Text label, boolean required, String initial)
+            implements Field {
 
         public TextField {
             validateKey(key);
             Objects.requireNonNull(label, "label");
+            Objects.requireNonNull(initial, "initial");
+        }
+
+        /** Creates a text field without a pre-filled value. */
+        public TextField(String key, Text label, boolean required) {
+            this(key, label, required, "");
         }
     }
 
@@ -134,6 +166,7 @@ public final class Form {
         private final Text title;
         private final List<Field> fields = new ArrayList<>();
         private Consumer<Map<String, String>> onSubmit = values -> {};
+        private Consumer<Player> onCancel = player -> {};
 
         private Builder(Text title) {
             this.title = Objects.requireNonNull(title, "title");
@@ -142,6 +175,20 @@ public final class Form {
         /** Adds a free-text field; a required field rejects a blank answer. */
         public Builder text(String key, Text label, boolean required) {
             return add(new TextField(key, label, required));
+        }
+
+        /**
+         * Adds a free-text field with a pre-filled value.
+         *
+         * @param key the answer key
+         * @param label the label shown next to the input
+         * @param required whether a blank answer re-prompts
+         * @param initial the value the dialog pre-fills
+         * @return this builder
+         * @since 0.4.0
+         */
+        public Builder text(String key, Text label, boolean required, String initial) {
+            return add(new TextField(key, label, required, initial));
         }
 
         /** Adds a boolean toggle. */
@@ -162,6 +209,18 @@ public final class Form {
 
         public Builder onSubmit(Consumer<Map<String, String>> action) {
             this.onSubmit = Objects.requireNonNull(action, "action");
+            return this;
+        }
+
+        /**
+         * Sets the action run when the player cancels the dialog.
+         *
+         * @param action the action, invoked with the player after the dialog closes
+         * @return this builder
+         * @since 0.4.0
+         */
+        public Builder onCancel(Consumer<Player> action) {
+            this.onCancel = Objects.requireNonNull(action, "action");
             return this;
         }
 

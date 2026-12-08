@@ -21,7 +21,15 @@ public final class ZeroDemoPlugin extends ZeroPlugin {
         builder.scan("com.example.zerodemo")
                 .messages("messages")
                 .data("data")
-                .suggestion("homes", this::suggestHomes);
+                .suggestion("homes", this::suggestHomes)
+                // The provider receives the running instance, so the interval comes from the
+                // bound configuration and a reload applies it without a restart.
+                .scheduleTicks(
+                        "demo.heartbeat",
+                        zero -> zero.config(DemoConfig.class).heartbeatTicks())
+                .scheduleTicks(
+                        "demo.heartbeat-delay",
+                        zero -> zero.config(DemoConfig.class).heartbeatDelay());
     }
 
     @Override

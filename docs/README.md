@@ -1,6 +1,6 @@
 # Documentation map
 
-Status: living index. Baseline: `0.3.0` (M7). Owner: docs owner. Review: every release and
+Status: living index. Baseline: `0.4.0` (M8). Owner: docs owner. Review: every release and
 whenever a document moves.
 
 This directory holds the reviewable design and decision records. Everything here is tracked; unlike
@@ -22,6 +22,7 @@ the parent UltiTools repository, there is no local-only portion of `docs/`.
 | [`deprecation.md`](deprecation.md) | maintainers | deprecation and breaking-change ledger | public API change | API owner |
 | [`quickstart.md`](quickstart.md) | plugin authors | shade/Central/libraries/loader setup | access-mode change | docs owner |
 | [`architecture/rules.md`](architecture/rules.md) | maintainers, reviewers | rule inventory, checker status, current scope | rule implementation change | architecture owner |
+| [`architecture/current-tree.md`](architecture/current-tree.md) | maintainers, reviewers | shipped package map, port inventory, design-to-implementation differences, drift log | package, port or release change | architecture owner |
 | [`architecture/ultitools-gap-audit.md`](architecture/ultitools-gap-audit.md) | maintainers, reviewers | UltiTools comparison, closed gaps and deferred capabilities | comparison baseline or scope change | architecture owner |
 | [`architecture/debt.md`](architecture/debt.md) | maintainers | exceptions with owners and expiry | new exception or cleanup | architecture owner |
 | [`error-codes/README.md`](error-codes/README.md) | plugin authors, operators | error-code segments and catalog | new code | diagnostics owner |
@@ -34,7 +35,8 @@ the parent UltiTools repository, there is no local-only portion of `docs/`.
 2. `PROJECT.md` — the rules a change must satisfy.
 3. `docs/ultikits-zero-design.md` — why the rules exist.
 4. `docs/adr/` — the accepted structural decisions.
-5. `docs/architecture/owners.md`, `rules.md`, `debt.md` — who owns what, what is checked, what is owed.
+5. `docs/architecture/owners.md`, `rules.md`, `current-tree.md`, `debt.md` — who owns what, what is
+   checked, what actually shipped, what is owed.
 6. `COMPATIBILITY.md` — what consumers may rely on.
 
 ## Single-source rules

@@ -29,6 +29,6 @@ public interface Scheduler {
     /** Runs the action repeatedly on an asynchronous thread; the period must be positive. */
     TaskHandle runAsyncRepeating(Ticks delay, Ticks period, Consumer<TaskHandle> action);
 
-    /** Schedules a global-thread action as soon as possible. */
-    void sync(Runnable action);
+    /** Schedules a global-thread action as soon as possible and returns its handle. */
+    TaskHandle sync(Runnable action);
 }

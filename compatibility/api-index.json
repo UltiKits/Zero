@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
   "project": "UltiKits-Zero",
-  "version": "0.3.0",
-  "typeCount": 61,
+  "version": "0.4.0",
+  "typeCount": 66,
   "maxTypes": 100,
   "platformTypes": [
     "org.bukkit.entity.Player",
@@ -110,6 +110,16 @@
       "since": "0.1.0"
     },
     {
+      "name": "com.ultikits.zero.game.runtime.ReloadReport",
+      "simpleName": "ReloadReport",
+      "kind": "record",
+      "package": "com.ultikits.zero.game.runtime",
+      "layer": "game",
+      "slice": "runtime",
+      "status": "experimental",
+      "since": "0.4.0"
+    },
+    {
       "name": "com.ultikits.zero.game.runtime.Scheduler",
       "simpleName": "Scheduler",
       "kind": "interface",
@@ -210,6 +220,16 @@
       "since": "0.1.0"
     },
     {
+      "name": "com.ultikits.zero.game.ui.PagedMenu",
+      "simpleName": "PagedMenu",
+      "kind": "class",
+      "package": "com.ultikits.zero.game.ui",
+      "layer": "game",
+      "slice": "ui",
+      "status": "experimental",
+      "since": "0.4.0"
+    },
+    {
       "name": "com.ultikits.zero.game.ui.UiService",
       "simpleName": "UiService",
       "kind": "class",
@@ -300,6 +320,16 @@
       "since": "0.1.0"
     },
     {
+      "name": "com.ultikits.zero.kernel.command.annotation.UsageLimit",
+      "simpleName": "UsageLimit",
+      "kind": "annotation",
+      "package": "com.ultikits.zero.kernel.command.annotation",
+      "layer": "kernel",
+      "slice": "command",
+      "status": "experimental",
+      "since": "0.4.0"
+    },
+    {
       "name": "com.ultikits.zero.kernel.config.ConfigFile",
       "simpleName": "ConfigFile",
       "kind": "annotation",
@@ -368,6 +398,16 @@
       "slice": "config",
       "status": "experimental",
       "since": "0.1.0"
+    },
+    {
+      "name": "com.ultikits.zero.kernel.config.spi.ConfigConverter",
+      "simpleName": "ConfigConverter",
+      "kind": "interface",
+      "package": "com.ultikits.zero.kernel.config.spi",
+      "layer": "kernel",
+      "slice": "config",
+      "status": "experimental",
+      "since": "0.4.0"
     },
     {
       "name": "com.ultikits.zero.kernel.data.Column",
@@ -498,6 +538,16 @@
       "slice": "runtime",
       "status": "experimental",
       "since": "0.1.0"
+    },
+    {
+      "name": "com.ultikits.zero.kernel.runtime.PlayerCache",
+      "simpleName": "PlayerCache",
+      "kind": "annotation",
+      "package": "com.ultikits.zero.kernel.runtime",
+      "layer": "kernel",
+      "slice": "runtime",
+      "status": "experimental",
+      "since": "0.4.0"
     },
     {
       "name": "com.ultikits.zero.kernel.runtime.PostConstruct",

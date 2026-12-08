@@ -1,6 +1,7 @@
 package com.ultikits.zero.platform.paper.command.internal;
 
 import com.ultikits.zero.game.command.CommandContext;
+import com.ultikits.zero.kernel.command.annotation.UsageLimit;
 import com.ultikits.zero.kernel.runtime.ErrorCode;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
@@ -18,6 +19,8 @@ final class CompiledRoute {
     private final String permission;
     private final String description;
     private final int cooldownSeconds;
+    private final String cooldownKey;
+    private final UsageLimit.Scope usageLimit;
     private final boolean requireOp;
     private final boolean async;
     private final Method method;
@@ -36,6 +39,8 @@ final class CompiledRoute {
             String permission,
             String description,
             int cooldownSeconds,
+            String cooldownKey,
+            UsageLimit.Scope usageLimit,
             boolean requireOp,
             boolean async,
             Method method,
@@ -52,6 +57,8 @@ final class CompiledRoute {
         this.permission = permission;
         this.description = description;
         this.cooldownSeconds = cooldownSeconds;
+        this.cooldownKey = cooldownKey;
+        this.usageLimit = usageLimit;
         this.requireOp = requireOp;
         this.async = async;
         this.method = method;
@@ -83,6 +90,14 @@ final class CompiledRoute {
 
     int cooldownSeconds() {
         return cooldownSeconds;
+    }
+
+    String cooldownKey() {
+        return cooldownKey;
+    }
+
+    UsageLimit.Scope usageLimit() {
+        return usageLimit;
     }
 
     boolean requireOp() {

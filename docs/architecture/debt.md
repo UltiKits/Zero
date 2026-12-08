@@ -1,6 +1,6 @@
 # Structural debt ledger
 
-Status: active. Baseline: `0.3.0`. Owner: architecture owner. Review: every release and quarterly.
+Status: active. Baseline: `0.4.0`. Owner: architecture owner. Review: every release and quarterly.
 
 This ledger records **exceptions that the build cannot avoid yet**. It is not a baseline: no row means
 no exception, and every row must disappear by its expiry version. `RepositoryPolicyTest` fails the

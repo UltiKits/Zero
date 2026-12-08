@@ -2,6 +2,7 @@ package com.ultikits.zero.game.ui;
 
 import com.ultikits.zero.game.ui.spi.UiBackend;
 import java.util.Objects;
+import java.util.Optional;
 import org.bukkit.entity.Player;
 
 /**
@@ -52,14 +53,59 @@ public final class UiService {
         backend.close(player);
     }
 
+    /**
+     * Whether the player currently has a menu opened by this service.
+     *
+     * @param player the viewer
+     * @return {@code true} while a menu session is open
+     * @since 0.4.0
+     */
+    public boolean isOpen(Player player) {
+        return backend.isOpen(player);
+    }
+
+    /**
+     * The player's current menu, or an empty optional when none is open.
+     *
+     * @param player the viewer
+     * @return the menu last opened or updated for this player
+     * @since 0.4.0
+     */
+    public Optional<Menu> current(Player player) {
+        return backend.current(player);
+    }
+
+    /**
+     * Shows a notice dialog: a title, a body and a single close button.
+     *
+     * @param player the viewer
+     * @param notice the notice to show
+     * @since 0.1.0
+     */
     public void notice(Player player, Notice notice) {
         backend.notice(player, notice);
     }
 
+    /**
+     * Shows a confirmation dialog and runs exactly one of its callbacks: the confirm action when
+     * the player accepts, the cancel action when the dialog is dismissed.
+     *
+     * @param player the viewer
+     * @param confirm the confirmation to show
+     * @since 0.1.0
+     */
     public void confirm(Player player, Confirm confirm) {
         backend.confirm(player, confirm);
     }
 
+    /**
+     * Shows a form dialog. Answers are collected as strings and handed to {@link Form#onSubmit()};
+     * a cancel runs {@link Form#onCancel()}, while a blank required field re-prompts.
+     *
+     * @param player the viewer
+     * @param form the form to show
+     * @since 0.1.0
+     */
     public void form(Player player, Form form) {
         backend.form(player, form);
     }

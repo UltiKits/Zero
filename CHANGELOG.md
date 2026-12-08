@@ -4,6 +4,87 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/). `0.x` is experimental; see `COMPATIBILITY.md`.
 
+## [0.4.0] - 2026-12-08
+
+The deferred-gap release: command execution policies, writable and extensible configuration, query
+windows and fuzzy matching, paginated and refreshable menus, player caches and a global reload.
+
+### Added
+
+- `@UsageLimit(SENDER/ALL)`: refuses a concurrent invocation of the same route non-blockingly,
+  sends `command.busy`, and releases the lock when the route returns, throws or its asynchronous
+  task completes. A busy refusal does not consume the cooldown.
+- `@Cooldown(key = "...")` with `ZeroBuilder.cooldown(String, IntSupplier)`: the value is resolved on
+  every invocation, so a configuration reload applies immediately; zero or less disables the
+  cooldown and a throwing provider is reported as `ZERO-1106`.
+- `ConfigConverter<T>` and `ZeroBuilder.converter(...)` for application-specific configuration
+  types, including `List<T>`/`Set<T>` elements; `Material`, `NamespacedKey` and `World` are built-in.
+- `ConfigModel.save()`: validates first, replaces existing values in place with comments preserved,
+  appends missing keys, keeps unknown keys and writes atomically (`ZERO-2103` on failure).
+- `Query.limit(int)`, `Query.offset(int)` and `Query.Op.LIKE`; `count(Query)` ignores the window,
+  `page` pages inside it and `deleteAll(Query)` respects it.
+- `PagedMenu<T>` with a reserved navigation row, clamped pages and in-place page updates;
+  `Button.refresh(...)`, `Menu.Builder.fill(...)`, `Form.Builder.onCancel(...)` and
+  `UiService.isOpen/current`.
+- `@PlayerCache` for `Map<UUID, ?>`, `Set<UUID>` and `Map<?, UUID>` fields: entries are removed on
+  `PlayerQuitEvent`; an invalid shape fails activation with `ZERO-4104`.
+- `Zero.reload()` returning `game.runtime.ReloadReport`: reloads the catalog and every bound
+  configuration model, aggregates per-model failures and requires the server thread (`ZERO-5001`).
+- `Messages.send/render/sendActionBar` overloads that accept a catalog path string.
+- `ItemSpec.Builder.addLore(Text...)`.
+- `Messages.sendTitle(...)`: title and subtitle rendered per recipient in that recipient's locale,
+  with default (0.5 s / 3 s / 1 s) or explicit fade times; `Messages.has(MessageKey)`/`has(String)`
+  report whether a catalog path exists in any loaded locale.
+- `ConfigModel.onReload()`: a protected hook that runs after every successful reload (direct or
+  through `Zero.reload()`), for invalidating derived state; it does not run on activation.
+- Config-bound scheduling: `@Scheduled(periodKey = "...", delayKey = "...")` resolved through
+  `ZeroBuilder.scheduleTicks(String, ToIntFunction<Zero>)`. The provider receives the running
+  instance, so it can read a bound configuration. Unknown keys, non-positive periods and throwing
+  providers fail activation with `ZERO-4103`.
+- Raw item components: `ItemSpec.Builder.data(DataComponentType.Valued, T)` accepts any valued
+  component and `data(DataComponentType.NonValued)` any flag, including components outside the
+  controlled allowlist. They are applied to the rendered stack and deliberately stay out of the JSON
+  snapshot.
+- `Menu.Builder.button(row, column, ...)` places a button by position and `fillBorder(ItemSpec)` fills
+  only the outer ring; an explicit button always wins.
+- `Form.TextField.initial` and `Form.Builder.text(..., initial)` pre-fill a dialog text input; the
+  three-argument constructor stays source-compatible.
+- `DataStore.transactionReturning(Function)`: a transaction that returns the callback's value. It is a
+  separate method because an overload would make `tx -> repository.save(row)` ambiguous.
+
+### Changed
+
+- `Scheduler.sync` returns `TaskHandle` instead of `void`; existing call sites compile unchanged.
+- `@Cooldown.value()` defaults to `0`; a declaration without a positive value or a key is rejected
+  instead of silently disabling the cooldown.
+- A `Form` cancel button now runs `onCancel`; a blank required field still re-prompts.
+- The public surface is 66 of the 100 types allowed by ADR-0010; ADR-0011 records the additions. The
+  follow-up pass adds methods only, so the type count is unchanged.
+- `@Scheduled.period` is no longer required: a method declares exactly one of `period` or
+  `periodKey`, and an invalid declaration now fails activation instead of never being scheduled.
+- `Zero.reload()` now re-resolves key-bound `@Scheduled` methods after the configurations reload and
+  restarts them with a fresh phase; a failing provider keeps the previous schedule and is reported.
+
+### Fixed
+
+- Pagination no longer relies on the unchecked `entries.get(page * size + slot)` recipe: `PagedMenu`
+  clamps pages and renders navigation with refreshing buttons.
+- `Button.refresh` actions can update the open inventory without a close/open cycle.
+- Architecture governance: the rule budget is 26 with an owner per rule (ADR-0012); the empty
+  `kernel.data.spi`, `game.command.spi`, `platform.paper.internal` and `platform.data.internal`
+  placeholder packages are deleted; `docs/architecture/current-tree.md` records the shipped package
+  and port inventory; `COMPATIBILITY.md` no longer calls the surface "provisional" while the API
+  index says "experimental"; `PROJECT.md` states the cross-slice rule the build enforces; the release
+  note and benchmark artifact names match `pom.xml`.
+
+### Known limits
+
+- JDBC/MySQL, Grid/declarative GUI, the Brigadier backend, an independent testkit artifact,
+  config-bound `@Scheduled`, `saveBeforeRemove` and AOP transactions remain deferred or non-goals;
+  see `docs/architecture/ultitools-gap-audit.md`.
+- `Zero.reload()` is best effort: it reschedules key-bound `@Scheduled` methods but does not rebuild
+  components, and literal-timed tasks keep running with their original timing.
+
 ## [0.3.0] - 2026-12-08
 
 ### Added

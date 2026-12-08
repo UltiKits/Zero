@@ -11,7 +11,7 @@ Shade it into your plugin:
 <dependency>
   <groupId>com.ultikits</groupId>
   <artifactId>UltiKits-Zero</artifactId>
-  <version>0.3.0</version>
+  <version>0.4.0</version>
   <scope>compile</scope>
 </dependency>
 ```
@@ -26,7 +26,7 @@ main: com.example.myplugin.MyPlugin
 version: '1.0.0'
 api-version: '1.21'
 libraries:
-  - com.ultikits:UltiKits-Zero:0.3.0
+  - com.ultikits:UltiKits-Zero:0.4.0
 ```
 
 Choose exactly one mode: shade **or** `libraries`, never both. The first `libraries` start needs
@@ -88,6 +88,9 @@ messages.send(player, messages.key("shop.bought"),
 - `send` renders once per recipient, so `messages.send(server, key)` localizes per player.
 - `forEachRecipient`, `sendActionBar` and `sendOrDefault` cover broadcasts, action bars and fallback
   text. `render(text, locale, args...)` renders in an explicit locale when no audience is available.
+- `messages.sendTitle(player, messages.key("shop.title"), messages.key("shop.subtitle"))` shows a
+  title and subtitle in the recipient's language; the default fade times are 0.5 s in, 3 s stay and
+  1 s out. `messages.has(key)` reports whether a catalog path exists before you pick a fallback.
 - A missing key renders as `namespace:path` and logs one warning per key and locale; it never throws.
 - To store a language per player, install a `LocaleResolver`:
 
@@ -147,7 +150,29 @@ public final class ShopCommand {
   `@Sender` remains available for explicitness; `@Arg` always wins, so `@Arg Player target` is a
   target argument rather than the sender.
 - `@Cooldown` is per sender and route, and is stamped only after the arguments bind, so a typo does
-  not lock the sender out.
+  not lock the sender out. A declaration takes either a literal number of seconds or a provider key:
+
+```java
+@Subcommand("buy <item>")
+@Cooldown(key = "cooldowns.buy")
+public void buy(Player player, @Arg("item") Material item) { ... }
+```
+
+```java
+builder.cooldown("cooldowns.buy", () -> config.buyCooldown());
+```
+
+  The provider is read on every invocation, so a reload takes effect immediately; a value of zero or
+  less disables the cooldown.
+- `@UsageLimit` refuses a second invocation while one is in flight instead of queueing it:
+  `Scope.SENDER` per sender and `Scope.ALL` across senders (console included). The refusal sends
+  `command.busy`, returns immediately and never blocks the server thread:
+
+```java
+@Subcommand("rebuild")
+@UsageLimit(UsageLimit.Scope.ALL)
+public void rebuild(CommandSender sender) { ... }
+```
 - No-argument invocation and `/shop help` print the generated help. If you declare a `help` route,
   it takes precedence over the generated help.
 - A failing command method is logged with `ZERO-1106` and the sender receives `command.error`.
@@ -174,11 +199,43 @@ public final class ShopConfig extends ConfigModel {
 ```
 
 Supported field types: `String`, `boolean`, numeric primitives and wrappers, enums, `UUID`,
-`Duration` (`30s`, `5m`, `2h`, `3d` or ISO-8601) and `List<T>`/`Set<T>` of those scalar types.
+`Duration` (`30s`, `5m`, `2h`, `3d` or ISO-8601), `Material`, `NamespacedKey`, `World` and
+`List<T>`/`Set<T>` of those scalar types.
 Missing keys are appended with their comments; existing comments and unknown keys survive. All
 field errors are reported together with `file:path` locations, and no field or file is changed when
 any of them fails. `config.reload()` re-reads the file and keeps the previous snapshot when
 validation fails.
+
+To bind an application type, register a `ConfigConverter`; it applies to a scalar field and to the
+elements of `List<T>`/`Set<T>`:
+
+```java
+builder.converter(Money.class, new ConfigConverter<Money>() {
+    @Override
+    public Money read(Object raw) {
+        return Money.parse(String.valueOf(raw));
+    }
+
+    @Override
+    public Object write(Money value) {
+        return value.toString();
+    }
+});
+```
+
+`config.save()` writes the current field values back. It validates every entry first, then replaces
+existing values in place (comments and unknown keys survive) and appends missing keys; a failed
+validation writes nothing.
+
+`zero.reload()` reloads the catalog and every bound configuration in one call, returning a
+`ReloadReport` with the counts and every failure:
+
+```java
+ReloadReport report = zero.reload();
+if (!report.successful()) {
+    report.failures().forEach(failure -> sender.sendMessage(failure.format()));
+}
+```
 
 ## 6. Data
 
@@ -195,16 +252,20 @@ public final class Order extends Entity<String> {
 Repository<Order, String> orders = zero.data(Order.class);
 orders.save(new Order());
 
-List<Order> page = orders.query(
-                Query.where("player_id", playerId)
-                        .and("amount", Query.Op.GREATER_OR_EQUAL, 2)
-                        .orderBy("amount", false))
-        .subList(0, 10);
+Page<Order> page = orders.page(
+        Query.where("player_id", playerId)
+                .and("amount", Query.Op.GREATER_OR_EQUAL, 2)
+                .orderBy("amount", false),
+        0,
+        10);
 ```
 
 - `Query` combines equality (`where/and` or `Op.EQUAL`) with `NOT_EQUAL`, `GREATER`,
-  `GREATER_OR_EQUAL`, `LESS`, `LESS_OR_EQUAL` and `IN`. Equality uses the in-memory index; the other
-  operators scan the table.
+  `GREATER_OR_EQUAL`, `LESS`, `LESS_OR_EQUAL`, `IN` and `LIKE`. Equality uses the in-memory index;
+  the other operators scan the table. `LIKE` is case-insensitive and uses `%` for any sequence and
+  `_` for one character.
+- `Query.limit(n)` and `Query.offset(n)` narrow the result after filtering and ordering. `page`
+  pages inside that window, `count` ignores it and `deleteAll(query)` respects it.
 - `find`, `findFirst`, `exists`, `saveAll`, `deleteAll(Query)` and `deleteAll()` are available on
   every repository; `findFirst` honors query ordering.
 - Multi-table atomic writes go through the store:
@@ -234,7 +295,7 @@ ItemStack stack = zero.items().render(spec);
 
 - `ItemSpec` is immutable; the controlled data-component allowlist is `max_stack_size`,
   `max_damage`, `damage`, `enchantment_glint_override`, `item_model`, `tooltip_style` and
-  `unbreakable`.
+  `unbreakable`. `addLore(...)` appends without replacing the existing lines.
 - `Items.read(stack)` rebuilds the spec from the JSON snapshot; `ItemMarker.forPlugin(plugin)` scopes
   the marker keys to your plugin. `spec.toBuilder()` derives a modified spec without rebuilding
   every field.
@@ -263,12 +324,30 @@ Menu menu = Menu.builder(Text.parsed("<dark_gray>Shop"), 3)
 zero.ui().open(player, menu);
 ```
 
-- Clicks are cancelled and the menu is closed before the action runs.
+- `Button.of(...)` clicks are cancelled and the menu is closed before the action runs.
+- `Button.refresh(...)` keeps the menu open while its action runs, which is what an action that calls
+  `UiService.update` needs. `Menu.Builder.fill(icon)` fills every unused slot with an inert
+  refreshing button.
 - `Menu.Builder.onClose(action)` runs once when the player closes the menu, quits, or the plugin
   closes it explicitly. It is not called for the in-place refresh, and not during plugin shutdown.
 - `UiService.update(player, menu)` re-renders the open menu in place (same row count); a different
-  size or no open menu reopens it, and the title cannot change in place.
+  size or no open menu reopens it, and the title cannot change in place. `isOpen(player)` and
+  `current(player)` inspect the session.
+- `PagedMenu` handles the common list case without hand-written page math:
+
+```java
+PagedMenu<Kit> kits = PagedMenu.builder(Text.parsed("<dark_gray>Kits"), 6, kitList)
+        .icon(kit -> Items.builder(kit.icon()).name(Text.plain(kit.name())).build())
+        .onSelect((player, kit) -> give(player, kit))
+        .build();
+kits.open(zero.ui(), player, 0);
+```
+
+  The first `rows - 1` rows hold entries and the last row holds previous/next navigation. Pages are
+  clamped, navigation updates in place, and an empty list still yields one empty page.
 - Dialogs: `zero.ui().notice(...)`, `zero.ui().confirm(...)`, `zero.ui().form(...)`.
+  `Form.Builder.onCancel(action)` runs when the cancel button is pressed; a blank required field
+  re-prompts instead of cancelling.
 - Forms support text, toggle, number-range and single-choice inputs; answers arrive as strings:
 
 ```java
@@ -310,11 +389,36 @@ public final class Heartbeat {
         // every 10 seconds
     }
 }
+
+@Component
+public final class Restock {
+    @Scheduled(periodKey = "shop.restock")
+    void tick() {
+        // the period comes from configuration
+    }
+}
 ```
+
+A `periodKey`/`delayKey` resolves through `builder.scheduleTicks(key, zero -> ...)`; the callback
+receives the running instance, so it can read a bound model:
+`builder.scheduleTicks("shop.restock", zero -> zero.config(ShopConfig.class).restockTicks())`.
+`Zero.reload()` restarts key-bound tasks with the new timing.
 
 Every task and listener is owned by the `Zero` instance and released on `close()`. After close, new
 work fails with `ZERO-5002`. An `@Async` command must schedule server-state work through
-`zero.scheduler().sync(...)`.
+`zero.scheduler().sync(...)`, which returns the scheduled `TaskHandle`.
+
+A component field marked `@PlayerCache` loses the quitting player's entries automatically:
+
+```java
+@Component
+public final class ShopSessions {
+    @PlayerCache private final Map<UUID, Session> sessions = new ConcurrentHashMap<>();
+}
+```
+
+Supported shapes are `Map<UUID, ?>`, `Set<UUID>` and `Map<?, UUID>`; the field must be initialized
+and must not be replaced after activation. The cache is memory-only.
 
 ## 10. When something is wrong
 

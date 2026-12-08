@@ -6,9 +6,10 @@ A strictly layered, zero-dependency Paper plugin library: typed commands, config
 items, data, UI, scheduling and diagnostics — without a plugin host, a module loader or a cloud
 surface.
 
-> **Status: `0.3.0` (M7 developer-experience completion).** The container, lifecycle, typed commands, YAML configuration,
-> messages, rich items, the asynchronous JSON data store, UI menus and Paper dialogs are implemented
-> and tested. `0.3.0` is still experimental: the public surface may change until 1.0.
+> **Status: `0.4.0` (M8 API and developer-experience gap closure).** The container, lifecycle, typed commands,
+> YAML configuration, messages, rich items, the asynchronous JSON data store, UI menus and Paper dialogs
+> are implemented and tested; `0.4.0` closes the deferred command, configuration, data, UI and runtime gaps
+> against UltiTools. The surface is still experimental and may change until 1.0.
 
 ## Why another library
 
@@ -31,7 +32,7 @@ singleton and no network lifecycle.
 | **Zero runtime downloads** | The library never downloads; only Paper's library loader may resolve before `onEnable` | `SourceRulesTest`, rules `ARCH-Z16` |
 | **Zero silent failure** | Declaration errors are aggregated before activation; runtime errors carry `ZERO-*` codes | Error catalog gate, `GOV-Z03` |
 
-## What 0.3.0 ships
+## What 0.4.0 ships
 
 - **Four Maven modules, one published artifact.** `kernel` (no Paper on its classpath), `game`
   (plugin-author contracts), `platform` (the only layer allowed to call Bukkit), `distribution`
@@ -47,7 +48,17 @@ singleton and no network lifecycle.
   items support a controlled data-component allowlist and plugin-scoped markers.
 - **API completeness for the daily 20%.** Query operators and repository batch methods, `Items`
   stack codecs, click-aware menus with in-place updates, typed dialog inputs, per-recipient message
-  rendering and an injectable locale resolver; 61 of the 100 public types allowed by ADR-0010.
+  rendering and an injectable locale resolver; 66 of the 100 public types allowed by ADR-0010.
+- **Deferred-gap closure (`0.4.0`).** Command concurrency admission (`@UsageLimit`) and
+  configuration-bound cooldowns, custom configuration converters and `ConfigModel.save()`,
+  `Query.limit/offset` and `Op.LIKE`, a `PagedMenu` with flicker-free navigation, `Button.refresh`,
+  `Menu.Builder.fill`, `Form.onCancel`, UI session inspection, `@PlayerCache` with quit cleanup and
+  `Zero.reload()` returning a `ReloadReport`.
+- **Remaining developer-experience gaps.** Per-recipient titles (`Messages.sendTitle`), catalog
+  introspection (`Messages.has`), a configuration reload hook (`ConfigModel.onReload`), provider-bound
+  schedules (`@Scheduled(periodKey)` + `ZeroBuilder.scheduleTicks`), raw item components
+  (`ItemSpec.Builder.data`), positional menu buttons and borders, a form initial value and a
+  transaction that returns a value (`DataStore.transactionReturning`).
 - **Declaration and lifecycle completion.** Sender types now express player/console targets
   (`Player`, `ConsoleCommandSender`, `CommandSender`) and `@Sender` is optional; help and completion
   filter unreachable routes; synchronous command failures log `ZERO-1106` and reach the sender.
@@ -71,7 +82,8 @@ singleton and no network lifecycle.
 | M4 | Inventory UI, dialogs, scheduling and event scanning — **done in 0.2.0** |
 | M5 | Relocation, `libraries`, benchmarks, docs, `0.1.0` release gate — **completed in 0.2.0** |
 | M6 | Data/UI hardening, real-server and release gates, `0.2.0` — **done** |
-| **M7** (current) | API/developer-experience completion and the `0.3.0` release |
+| M7 | API/developer-experience completion and the `0.3.0` release — **done** |
+| **M8** (current) | Deferred-gap closure, UI/data ergonomics and the `0.4.0` release — **done** |
 
 ## Build from source
 
@@ -88,7 +100,7 @@ export JAVA_HOME=/path/to/jdk-25          # Windows: set JAVA_HOME=...
 
 `verify` prints the structure report to `ultikits-zero-distribution/target/structure-report.md` and
 `structure-report.json`. The shaded artifact is
-`ultikits-zero-distribution/target/UltiKits-Zero-0.3.0.jar`.
+`ultikits-zero-distribution/target/UltiKits-Zero-0.4.0.jar`.
 
 Builds must run on JDK 25: the Enforcer rejects other JVMs with a clear message, because the format
 gate and the Paper baseline are pinned together.
@@ -116,7 +128,7 @@ Shade into the plugin:
 <dependency>
   <groupId>com.ultikits</groupId>
   <artifactId>UltiKits-Zero</artifactId>
-  <version>0.3.0</version>
+  <version>0.4.0</version>
 </dependency>
 ```
 
@@ -128,7 +140,7 @@ main: com.example.myplugin.MyPlugin
 version: '1.0.0'
 api-version: '1.21'
 libraries:
-  - com.ultikits:UltiKits-Zero:0.3.0
+  - com.ultikits:UltiKits-Zero:0.4.0
 ```
 
 `paper-plugin.yml` supports the same idea through a `PluginLoader`; see the design document §2.4.

@@ -15,7 +15,7 @@
     -->
     <groupId>com.ultikits</groupId>
     <artifactId>UltiKits-Zero-Parent</artifactId>
-    <version>0.3.0</version>
+    <version>0.4.0</version>
     <packaging>pom</packaging>
 
     <name>UltiKits-Zero-Parent</name>

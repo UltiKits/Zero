@@ -49,6 +49,44 @@ class DataStoreTest {
     }
 
     @Test
+    void theQueryWindowAndLikeNarrowResults() {
+        JsonDataStore store = newStore(new TestScheduler(false));
+        Repository<PlayerEntity, String> repository = store.repository(PlayerEntity.class);
+        repository.save(new PlayerEntity("Ada", "ada@example.com", 10));
+        repository.save(new PlayerEntity("Grace", "grace@example.com", 30));
+        repository.save(new PlayerEntity("Linus", "linus@example.com", 20));
+
+        assertThat(repository.query(Query.all().orderBy("score").offset(1).limit(1)))
+                .extracting(PlayerEntity::name)
+                .containsExactly("Linus");
+
+        Page<PlayerEntity> page =
+                repository.page(Query.all().orderBy("score").offset(1).limit(2), 0, 1);
+        assertThat(page.total()).isEqualTo(2);
+        assertThat(page.content()).extracting(PlayerEntity::name).containsExactly("Linus");
+        assertThat(page.hasNext()).isTrue();
+
+        assertThat(repository.count(Query.all().offset(5))).isEqualTo(3);
+        assertThat(repository.query(Query.where("name", Query.Op.LIKE, "A%")))
+                .extracting(PlayerEntity::name)
+                .containsExactly("Ada");
+        assertThat(repository.query(Query.where("name", Query.Op.LIKE, "_da")))
+                .extracting(PlayerEntity::name)
+                .containsExactly("Ada");
+        assertThat(repository.query(Query.where("name", Query.Op.LIKE, "%r%")))
+                .extracting(PlayerEntity::name)
+                .containsExactly("Grace");
+        assertThat(repository.query(Query.where("score", Query.Op.LIKE, "1%"))).isEmpty();
+
+        int removed = repository.deleteAll(Query.all().orderBy("score").offset(1));
+        assertThat(removed).isEqualTo(2);
+        assertThat(repository.query(Query.all()))
+                .extracting(PlayerEntity::name)
+                .containsExactly("Ada");
+        store.close();
+    }
+
+    @Test
     void writesAreQueuedUntilTheWriterRuns() throws IOException {
         TestScheduler scheduler = new TestScheduler(true);
         JsonDataStore store = newStore(scheduler);
@@ -356,6 +394,38 @@ class DataStoreTest {
     }
 
     @Test
+    void transactionWithResultReturnsTheCallbackValue() {
+        JsonDataStore store = newStore(new TestScheduler(false));
+        Repository<PlayerEntity, String> repository = store.repository(PlayerEntity.class);
+
+        PlayerEntity saved =
+                store.transactionReturning(
+                        transaction -> repository.save(new PlayerEntity("Ada", "a@x", 3)));
+
+        assertThat(saved.id()).isNotBlank();
+        assertThat(repository.find(saved.id())).isPresent();
+        store.close();
+    }
+
+    @Test
+    void transactionWithResultRollsBackWhenTheCallbackThrows() {
+        JsonDataStore store = newStore(new TestScheduler(false));
+        Repository<PlayerEntity, String> repository = store.repository(PlayerEntity.class);
+
+        assertThatThrownBy(
+                        () ->
+                                store.transactionReturning(
+                                        transaction -> {
+                                            repository.save(new PlayerEntity("Ada", "a@x", 3));
+                                            throw new IllegalStateException("boom");
+                                        }))
+                .isInstanceOf(IllegalStateException.class);
+
+        assertThat(repository.count()).isZero();
+        store.close();
+    }
+
+    @Test
     void transactionsCanOpenATableForTheFirstTime() {
         JsonDataStore store = newStore(new TestScheduler(false));
 
@@ -505,8 +575,8 @@ class DataStoreTest {
         }
 
         @Override
-        public void sync(Runnable action) {
-            schedule(action);
+        public TaskHandle sync(Runnable action) {
+            return schedule(action);
         }
 
         private static final class Handle implements TaskHandle {

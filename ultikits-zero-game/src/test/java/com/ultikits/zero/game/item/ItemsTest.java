@@ -308,6 +308,37 @@ class ItemsTest {
     }
 
     @Test
+    void rawComponentsAreAppliedButNotSnapshotted() {
+        ItemSpec spec =
+                Items.builder(Material.DIAMOND_SWORD)
+                        .name(Text.plain("Blade"))
+                        .data(DataComponentTypes.ITEM_NAME, Component.text("Raw name"))
+                        .build();
+
+        assertThat(spec.rawComponents()).containsKey(DataComponentTypes.ITEM_NAME);
+        ItemStack stack = Items.render(spec);
+        assertThat(stack.getData(DataComponentTypes.ITEM_NAME))
+                .isEqualTo(Component.text("Raw name"));
+
+        ItemSpec read = Items.read(stack).orElseThrow();
+        assertThat(read.rawComponents()).isEmpty();
+        assertThat(read.name().orElseThrow().value()).isEqualTo("Blade");
+    }
+
+    @Test
+    void rawComponentsSurviveToBuilder() {
+        ItemSpec spec =
+                Items.builder(Material.STONE)
+                        .data(DataComponentTypes.ITEM_NAME, Component.text("Raw"))
+                        .build();
+
+        ItemSpec derived = spec.toBuilder().amount(2).build();
+
+        assertThat(derived.rawComponents()).containsKey(DataComponentTypes.ITEM_NAME);
+        assertThat(derived.amount()).isEqualTo(2);
+    }
+
+    @Test
     void malformedEncodedItemsAreRejected() {
         assertThatThrownBy(() -> Items.decode("not-base64!!"))
                 .isInstanceOf(IllegalArgumentException.class);

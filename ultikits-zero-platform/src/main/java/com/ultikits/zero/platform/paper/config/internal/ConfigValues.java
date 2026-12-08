@@ -1,5 +1,6 @@
 package com.ultikits.zero.platform.paper.config.internal;
 
+import com.ultikits.zero.kernel.config.spi.ConfigConverter;
 import java.lang.reflect.ParameterizedType;
 import java.lang.reflect.Type;
 import java.time.Duration;
@@ -15,10 +16,15 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import org.bukkit.Bukkit;
+import org.bukkit.Material;
+import org.bukkit.NamespacedKey;
+import org.bukkit.World;
 
 /**
- * Converts YAML values to configuration field types and back. Kept separate from the binder so the
- * supported-type table stays in one place and both classes stay inside the file-length budget.
+ * Converts YAML values to configuration field types and back. Built-in scalars are handled here;
+ * application types go through a registered {@link ConfigConverter}, which also applies to the
+ * elements of a collection.
  */
 final class ConfigValues {
 
@@ -28,6 +34,10 @@ final class ConfigValues {
     private ConfigValues() {}
 
     static Object convert(Object raw, Type type) {
+        return convert(raw, type, Map.of());
+    }
+
+    static Object convert(Object raw, Type type, Map<Class<?>, ConfigConverter<?>> converters) {
         if (type instanceof ParameterizedType parameterized) {
             Type rawType = parameterized.getRawType();
             if (!(rawType instanceof Class<?> clazz)) {
@@ -38,7 +48,7 @@ final class ConfigValues {
                     || Set.class.isAssignableFrom(clazz)
                     || clazz == Collection.class) {
                 Type elementType = parameterized.getActualTypeArguments()[0];
-                return convertCollection(raw, elementType, clazz);
+                return convertCollection(raw, elementType, clazz, converters);
             }
             throw new IllegalArgumentException(
                     "unsupported configuration type: " + type.getTypeName());
@@ -50,18 +60,22 @@ final class ConfigValues {
         if (List.class.isAssignableFrom(clazz)
                 || Set.class.isAssignableFrom(clazz)
                 || clazz == Collection.class) {
-            return convertCollection(raw, String.class, clazz);
+            return convertCollection(raw, String.class, clazz, converters);
         }
-        return convertScalar(raw, clazz);
+        return convertScalar(raw, clazz, converters);
     }
 
-    private static Object convertCollection(Object raw, Type elementType, Class<?> collectionType) {
+    private static Object convertCollection(
+            Object raw,
+            Type elementType,
+            Class<?> collectionType,
+            Map<Class<?>, ConfigConverter<?>> converters) {
         if (!(raw instanceof Collection<?> values)) {
             throw new IllegalArgumentException("expected a list");
         }
         List<Object> converted = new ArrayList<>(values.size());
         for (Object element : values) {
-            converted.add(convert(element, elementType));
+            converted.add(convert(element, elementType, converters));
         }
         if (Set.class.isAssignableFrom(collectionType)) {
             return Collections.unmodifiableSet(new LinkedHashSet<>(converted));
@@ -69,7 +83,17 @@ final class ConfigValues {
         return List.copyOf(converted);
     }
 
-    private static Object convertScalar(Object raw, Class<?> type) {
+    private static Object convertScalar(
+            Object raw, Class<?> type, Map<Class<?>, ConfigConverter<?>> converters) {
+        ConfigConverter<?> custom = converters.get(type);
+        if (custom != null) {
+            Object value = custom.read(raw);
+            if (value == null) {
+                throw new IllegalArgumentException(
+                        "converter for " + type.getSimpleName() + " returned null");
+            }
+            return value;
+        }
         if (type == String.class) {
             if (raw instanceof Collection<?> || raw instanceof Map<?, ?>) {
                 throw new IllegalArgumentException("expected a string");
@@ -111,6 +135,27 @@ final class ConfigValues {
         if (type == Duration.class) {
             return parseDuration(String.valueOf(raw));
         }
+        if (type == Material.class) {
+            Material material = Material.matchMaterial(String.valueOf(raw).trim());
+            if (material == null) {
+                throw new IllegalArgumentException("unknown material: " + raw);
+            }
+            return material;
+        }
+        if (type == NamespacedKey.class) {
+            NamespacedKey key = NamespacedKey.fromString(String.valueOf(raw).trim());
+            if (key == null) {
+                throw new IllegalArgumentException("expected a namespaced key");
+            }
+            return key;
+        }
+        if (type == World.class) {
+            World world = Bukkit.getWorld(String.valueOf(raw).trim());
+            if (world == null) {
+                throw new IllegalArgumentException("unknown world: " + raw);
+            }
+            return world;
+        }
         if (type.isEnum()) {
             return enumValue(type, String.valueOf(raw));
         }
@@ -130,8 +175,31 @@ final class ConfigValues {
     }
 
     static String yamlValue(Object value) {
+        return yamlValue(value, Map.of());
+    }
+
+    static String yamlValue(Object value, Map<Class<?>, ConfigConverter<?>> converters) {
         if (value == null) {
             return "null";
+        }
+        ConfigConverter<?> custom = converters.get(value.getClass());
+        if (custom != null) {
+            @SuppressWarnings("unchecked")
+            Object written = ((ConfigConverter<Object>) custom).write(value);
+            if (written == null) {
+                return "null";
+            }
+            if (!(written instanceof String
+                    || written instanceof Boolean
+                    || written instanceof Number
+                    || written instanceof Collection<?>)) {
+                throw new IllegalArgumentException(
+                        "converter for "
+                                + value.getClass().getSimpleName()
+                                + " returned an unsupported value: "
+                                + written.getClass().getSimpleName());
+            }
+            return yamlValue(written, converters);
         }
         if (value instanceof Boolean || value instanceof Number) {
             return value.toString();
@@ -142,10 +210,19 @@ final class ConfigValues {
         if (value instanceof Duration duration) {
             return durationText(duration);
         }
+        if (value instanceof Material material) {
+            return material.name();
+        }
+        if (value instanceof NamespacedKey key) {
+            return key.toString();
+        }
+        if (value instanceof World world) {
+            return world.getName();
+        }
         if (value instanceof Collection<?> collection) {
             List<String> values = new ArrayList<>(collection.size());
             for (Object element : collection) {
-                values.add(yamlValue(element));
+                values.add(yamlValue(element, converters));
             }
             return "[" + String.join(", ", values) + "]";
         }

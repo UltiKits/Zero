@@ -1,14 +1,18 @@
 package com.example.zerodemo;
 
 import com.ultikits.zero.Zero;
+import com.ultikits.zero.game.item.Items;
 import com.ultikits.zero.game.text.Messages;
+import com.ultikits.zero.game.ui.Menu;
 import com.ultikits.zero.kernel.command.annotation.Arg;
 import com.ultikits.zero.kernel.command.annotation.Command;
 import com.ultikits.zero.kernel.command.annotation.Sender;
 import com.ultikits.zero.kernel.command.annotation.Subcommand;
 import com.ultikits.zero.kernel.data.Query;
+import com.ultikits.zero.kernel.text.Text;
 import java.util.List;
 import java.util.Optional;
+import org.bukkit.Material;
 import org.bukkit.World;
 import org.bukkit.entity.Player;
 
@@ -44,9 +48,7 @@ public final class HomeCommand {
         String owner = player.getUniqueId().toString();
         Optional<Home> home =
                 zero.data(Home.class)
-                        .query(Query.where("owner", owner).and("name", name))
-                        .stream()
-                        .findFirst();
+                        .findFirst(Query.where("owner", owner).and("name", name));
         if (home.isEmpty()) {
             messages.send(player, messages.key("home.missing"), arg("name", name));
             return;
@@ -73,6 +75,30 @@ public final class HomeCommand {
             messages.send(
                     player, messages.key("home.list-line"), arg("name", home.name()));
         }
+    }
+
+    /** A small menu built with row/column placement and a filled border. */
+    @Subcommand("menu")
+    public void menu(@Sender Player player) {
+        String owner = player.getUniqueId().toString();
+        List<Home> homes =
+                zero.data(Home.class).query(Query.where("owner", owner).orderBy("name"));
+        Menu.Builder builder =
+                Menu.builder(Text.parsed("<dark_gray>Your homes"), 3)
+                        .fillBorder(
+                                Items.builder(Material.GRAY_STAINED_GLASS_PANE)
+                                        .name(Text.plain(" "))
+                                        .build());
+        int shown = Math.min(homes.size(), 7);
+        for (int index = 0; index < shown; index++) {
+            Home home = homes.get(index);
+            builder.button(
+                    1,
+                    index + 1,
+                    Items.builder(Material.RED_BED).name(Text.plain(home.name())).build(),
+                    viewer -> messages.send(viewer, messages.key("home.selected"), arg("name", home.name())));
+        }
+        zero.ui().open(player, builder.build());
     }
 
     @Subcommand("delete <name>")

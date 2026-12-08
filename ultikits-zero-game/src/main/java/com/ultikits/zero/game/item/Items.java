@@ -38,6 +38,7 @@ public final class Items {
 
     private Items() {}
 
+    /** Starts an {@link ItemSpec} for a material. */
     public static ItemSpec.Builder builder(Material material) {
         return ItemSpec.builder(material);
     }
@@ -98,6 +99,18 @@ public final class Items {
             stack.setData((DataComponentType.NonValued) flag);
         }
         for (java.util.Map.Entry<DataComponentType, Object> entry : spec.components().entrySet()) {
+            @SuppressWarnings("unchecked")
+            DataComponentType.Valued<Object> type =
+                    (DataComponentType.Valued<Object>) entry.getKey();
+            stack.setData(type, entry.getValue());
+        }
+        // Raw components are applied last so they win over the controlled ones; they are not part
+        // of the snapshot, so Items.read cannot reconstruct them.
+        for (DataComponentType flag : spec.rawFlags()) {
+            stack.setData((DataComponentType.NonValued) flag);
+        }
+        for (java.util.Map.Entry<DataComponentType, Object> entry :
+                spec.rawComponents().entrySet()) {
             @SuppressWarnings("unchecked")
             DataComponentType.Valued<Object> type =
                     (DataComponentType.Valued<Object>) entry.getKey();

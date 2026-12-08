@@ -2,6 +2,7 @@ package com.ultikits.zero;
 
 import com.ultikits.zero.bootstrap.internal.ZeroRuntime;
 import com.ultikits.zero.game.item.spi.ItemRenderer;
+import com.ultikits.zero.game.runtime.ReloadReport;
 import com.ultikits.zero.game.runtime.Scheduler;
 import com.ultikits.zero.game.text.Messages;
 import com.ultikits.zero.game.ui.UiService;
@@ -111,6 +112,19 @@ public final class Zero {
     /** Whether the instance is activated and has not been closed. */
     public boolean isRunning() {
         return runtime.isRunning();
+    }
+
+    /**
+     * Reloads the message catalog and every bound configuration model on the server thread. A
+     * failed model keeps its previous snapshot; the report lists every configuration failure and
+     * the successful counts. Catalog load failures are logged by the text backend, not reported.
+     * Scheduled tasks are not rescheduled and components are not rebuilt.
+     *
+     * @return the reload report
+     * @since 0.4.0
+     */
+    public ReloadReport reload() {
+        return runtime.reload();
     }
 
     /**

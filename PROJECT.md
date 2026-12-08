@@ -1,6 +1,6 @@
 # PROJECT.md — UltiKits Zero repository control card
 
-Status: living document. Baseline: `0.3.0` (M7 developer-experience completion). Owner: maintainer.
+Status: living document. Baseline: `0.4.0` (M8 API and developer-experience gap closure). Owner: maintainer.
 Review: every release and whenever the build, CI or branch workflow changes.
 
 This file is the single source of truth for **how the repository is built and changed**. Product
@@ -16,7 +16,8 @@ exception without an ADR and a debt row.
 1. **Four layers, one direction.** `bootstrap → platform → game → kernel`. A module never declares a
    dependency on a layer above it; `kernel` has no `paper-api` on its classpath.
 2. **Eight owned slices.** `runtime`, `command`, `config`, `text`, `item`, `data`, `ui`, `entry`.
-   Cross-slice imports go through contract packages (`.spi`, `.annotation`) only.
+   A slice may import another slice's contract packages (its root package, `.spi` and declared
+   subpackages such as `.annotation`); it may never import another slice's `.internal` package.
 3. **`.internal` is not public API.** Another slice may not import it; only the composition root may
    instantiate platform internals.
 4. **The root package holds exactly three types:** `Zero`, `ZeroBuilder`, `ZeroPlugin` (from M1).

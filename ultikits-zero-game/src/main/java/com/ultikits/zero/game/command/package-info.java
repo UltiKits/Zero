@@ -1,5 +1,6 @@
 /**
- * Command context and result values handed to plugin command methods.
+ * The command execution context handed to plugin command methods, plus the suggestion-provider
+ * contract used for tab completion.
  *
  * <p>Audience: plugin authors.
  *

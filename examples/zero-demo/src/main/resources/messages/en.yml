@@ -12,6 +12,8 @@ kit:
   empty: "<red>Hold an item first."
   given: "<green>Restored your saved item."
   missing: "<red>You have not saved an item yet."
+  title: "<green>Kit restored"
+  subtitle: "<gray>Your saved item is back."
 
 home:
   saved: "<green>Home <white><name></white> saved."
@@ -21,4 +23,5 @@ home:
   limit: "<red>You can keep at most <white><max></white> homes."
   list-header: "<gold>You have <white><count></white> home(s):"
   list-line: "<gray> - <white><name></white>"
+  selected: "<green>Selected <white><name></white>."
   deleted: "<green>Home <white><name></white> deleted."

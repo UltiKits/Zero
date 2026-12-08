@@ -113,8 +113,8 @@ final class PaperDialogs {
 
     private static DialogInput input(UiDialog.Field field) {
         Form.Field source = field.source();
-        if (source instanceof Form.TextField) {
-            return DialogInput.text(field.key(), field.label()).build();
+        if (source instanceof Form.TextField text) {
+            return DialogInput.text(field.key(), field.label()).initial(text.initial()).build();
         }
         if (source instanceof Form.ToggleField toggle) {
             return DialogInput.bool(field.key(), field.label()).initial(toggle.initial()).build();
@@ -155,7 +155,7 @@ final class PaperDialogs {
                 dialog.onMissingRequired().run();
                 return null;
             }
-            return value == null ? "" : value;
+            return value == null ? text.initial() : value;
         }
         if (source instanceof Form.ToggleField toggle) {
             Boolean value = response.getBoolean(field.key());

@@ -41,6 +41,81 @@ class UiContractTest {
     }
 
     @Test
+    void menuPlacesButtonsByRowAndColumn() {
+        Menu menu =
+                Menu.builder(Text.plain("Grid"), 3)
+                        .button(1, 4, Items.builder(Material.EMERALD).build(), player -> {})
+                        .build();
+
+        assertThat(menu.button(13)).isPresent();
+        assertThat(menu.button(13).orElseThrow().keepsOpen()).isFalse();
+        assertThatThrownBy(
+                        () ->
+                                Menu.builder(Text.plain("Grid"), 3)
+                                        .button(
+                                                3,
+                                                0,
+                                                Button.of(
+                                                        Items.builder(Material.STONE).build(),
+                                                        p -> {})))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("row");
+        assertThatThrownBy(
+                        () ->
+                                Menu.builder(Text.plain("Grid"), 3)
+                                        .button(
+                                                0,
+                                                9,
+                                                Button.of(
+                                                        Items.builder(Material.STONE).build(),
+                                                        p -> {})))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("column");
+    }
+
+    @Test
+    void fillBorderOnlyFillsTheOuterRing() {
+        Menu border =
+                Menu.builder(Text.plain("Grid"), 3)
+                        .fillBorder(Items.builder(Material.GRAY_STAINED_GLASS_PANE).build())
+                        .build();
+
+        assertThat(border.button(0)).isPresent();
+        assertThat(border.button(8)).isPresent();
+        assertThat(border.button(9)).isPresent();
+        assertThat(border.button(17)).isPresent();
+        assertThat(border.button(18)).isPresent();
+        assertThat(border.button(26)).isPresent();
+        assertThat(border.button(10)).isEmpty();
+        assertThat(border.button(13)).isEmpty();
+        assertThat(border.button(16)).isEmpty();
+        assertThat(border.button(4).orElseThrow().keepsOpen()).isTrue();
+
+        Menu explicit =
+                Menu.builder(Text.plain("Grid"), 3)
+                        .button(0, Button.of(Items.builder(Material.STONE).build(), p -> {}))
+                        .fillBorder(Items.builder(Material.GRAY_STAINED_GLASS_PANE).build())
+                        .build();
+        assertThat(explicit.button(0).orElseThrow().icon().material()).isEqualTo(Material.STONE);
+        assertThat(explicit.button(1).orElseThrow().icon().material())
+                .isEqualTo(Material.GRAY_STAINED_GLASS_PANE);
+    }
+
+    @Test
+    void formTextFieldKeepsTheThreeArgumentConstructor() {
+        Form form =
+                Form.builder(Text.plain("Rename")).text("name", Text.plain("Name"), true).build();
+        Form.TextField legacy = (Form.TextField) form.fields().get(0);
+        assertThat(legacy.initial()).isEmpty();
+
+        Form prefilled =
+                Form.builder(Text.plain("Rename"))
+                        .text("name", Text.plain("Name"), true, "Shop")
+                        .build();
+        assertThat(((Form.TextField) prefilled.fields().get(0)).initial()).isEqualTo("Shop");
+    }
+
+    @Test
     void menuKeepsAnOptionalCloseAction() {
         AtomicBoolean closed = new AtomicBoolean();
         Menu menu = Menu.builder(Text.plain("Shop"), 1).onClose(player -> closed.set(true)).build();
@@ -49,6 +124,49 @@ class UiContractTest {
         menu.onClose().orElseThrow().accept(null);
         assertThat(closed).isTrue();
         assertThat(Menu.builder(Text.plain("Empty"), 1).build().onClose()).isEmpty();
+    }
+
+    @Test
+    void refreshButtonsKeepTheMenuOpen() {
+        AtomicBoolean clicked = new AtomicBoolean();
+        Button button =
+                Button.refresh(Items.builder(Material.STONE).build(), player -> clicked.set(true));
+        assertThat(button.keepsOpen()).isTrue();
+        button.click(null, ClickKind.LEFT);
+        assertThat(clicked).isTrue();
+        assertThat(Button.of(Items.builder(Material.STONE).build(), player -> {}).keepsOpen())
+                .isFalse();
+    }
+
+    @Test
+    void fillCoversEmptySlotsWithoutOverridingExplicitButtons() {
+        Menu menu =
+                Menu.builder(Text.plain("Fill"), 2)
+                        .button(0, Button.of(Items.builder(Material.STONE).build(), player -> {}))
+                        .fill(Items.builder(Material.GRAY_STAINED_GLASS_PANE).build())
+                        .build();
+
+        assertThat(menu.buttons()).hasSize(18);
+        assertThat(menu.button(0).orElseThrow().icon().material()).isEqualTo(Material.STONE);
+        assertThat(menu.button(1).orElseThrow().keepsOpen()).isTrue();
+    }
+
+    @Test
+    void formKeepsAnOptionalCancelAction() {
+        AtomicBoolean cancelled = new AtomicBoolean();
+        Form form =
+                Form.builder(Text.plain("Form"))
+                        .text("name", Text.plain("Name"), false)
+                        .onCancel(player -> cancelled.set(true))
+                        .build();
+        form.onCancel().accept(null);
+        assertThat(cancelled).isTrue();
+        assertThat(
+                        Form.builder(Text.plain("Other"))
+                                .text("name", Text.plain("Name"), false)
+                                .build()
+                                .onCancel())
+                .isNotNull();
     }
 
     @Test

@@ -48,6 +48,8 @@ public final class ItemSpec {
     private final String marker;
     private final Map<DataComponentType, Object> components;
     private final Set<DataComponentType> flags;
+    private final Map<DataComponentType, Object> rawComponents;
+    private final Set<DataComponentType> rawFlags;
 
     private ItemSpec(Builder builder) {
         this.material = builder.material;
@@ -59,6 +61,8 @@ public final class ItemSpec {
         this.marker = builder.marker;
         this.components = Map.copyOf(builder.components);
         this.flags = Set.copyOf(builder.flags);
+        this.rawComponents = Map.copyOf(builder.rawComponents);
+        this.rawFlags = Set.copyOf(builder.rawFlags);
     }
 
     public static Builder builder(Material material) {
@@ -76,30 +80,37 @@ public final class ItemSpec {
         return new Builder(this);
     }
 
+    /** The base material. */
     public Material material() {
         return material;
     }
 
+    /** The stack amount, from 1 to 64. */
     public int amount() {
         return amount;
     }
 
+    /** The display name template, or an empty optional when the material name is kept. */
     public Optional<Text> name() {
         return Optional.ofNullable(name);
     }
 
+    /** The lore lines in display order. */
     public List<Text> lore() {
         return lore;
     }
 
+    /** Whether the rendered stack glints. */
     public boolean glow() {
         return glow;
     }
 
+    /** The custom model data value, or an empty optional when none is set. */
     public OptionalInt customModelData() {
         return customModelData == null ? OptionalInt.empty() : OptionalInt.of(customModelData);
     }
 
+    /** The marker value written to the persistent data container, when set. */
     public Optional<String> marker() {
         return Optional.ofNullable(marker);
     }
@@ -112,6 +123,30 @@ public final class ItemSpec {
     /** The controlled non-valued data components (flags) applied when the stack is rendered. */
     public Set<DataComponentType> flags() {
         return flags;
+    }
+
+    /**
+     * The valued data components added through {@link Builder#data(DataComponentType.Valued,
+     * Object)}. They are applied to the rendered stack but are deliberately absent from the JSON
+     * snapshot, so {@link Items#read(ItemStack)} cannot recover them.
+     *
+     * @return the raw valued components, keyed by component type
+     * @since 0.4.0
+     */
+    public Map<DataComponentType, Object> rawComponents() {
+        return rawComponents;
+    }
+
+    /**
+     * The non-valued data components added through {@link
+     * Builder#data(DataComponentType.NonValued)}. Like {@link #rawComponents()} they are applied
+     * but not snapshotted.
+     *
+     * @return the raw non-valued components
+     * @since 0.4.0
+     */
+    public Set<DataComponentType> rawFlags() {
+        return rawFlags;
     }
 
     /** Resolves one of the controlled component keys, or returns {@code null}. */
@@ -141,6 +176,8 @@ public final class ItemSpec {
         private String marker;
         private final Map<DataComponentType, Object> components = new LinkedHashMap<>();
         private final Set<DataComponentType> flags = new LinkedHashSet<>();
+        private final Map<DataComponentType, Object> rawComponents = new LinkedHashMap<>();
+        private final Set<DataComponentType> rawFlags = new LinkedHashSet<>();
 
         private Builder(Material material) {
             this.material = Objects.requireNonNull(material, "material");
@@ -156,6 +193,8 @@ public final class ItemSpec {
             this.marker = spec.marker;
             this.components.putAll(spec.components);
             this.flags.addAll(spec.flags);
+            this.rawComponents.putAll(spec.rawComponents);
+            this.rawFlags.addAll(spec.rawFlags);
         }
 
         public Builder amount(int amount) {
@@ -178,6 +217,21 @@ public final class ItemSpec {
 
         public Builder lore(Text... lore) {
             return lore(List.of(lore));
+        }
+
+        /**
+         * Appends lore lines to the existing list instead of replacing it.
+         *
+         * @param lines the lines to append
+         * @return this builder
+         * @since 0.4.0
+         */
+        public Builder addLore(Text... lines) {
+            Objects.requireNonNull(lines, "lines");
+            for (Text line : lines) {
+                lore.add(Objects.requireNonNull(line, "line"));
+            }
+            return this;
         }
 
         public Builder glow() {
@@ -225,6 +279,41 @@ public final class ItemSpec {
                 throw new IllegalArgumentException("unsupported item flag: " + type.key());
             }
             flags.add(type);
+            return this;
+        }
+
+        /**
+         * Applies any valued data component, including one outside the controlled allowlist. Use it
+         * for enchantments, attributes or other components that the controlled table does not
+         * expose. The component is applied to the rendered stack after the controlled components,
+         * so it wins on a conflict, and it is <strong>not</strong> written to the JSON snapshot:
+         * {@link Items#read(ItemStack)} returns a spec without it, and a renderer has to re-apply
+         * it on every render.
+         *
+         * @param type the component type
+         * @param value the component value, of the type the component expects
+         * @param <T> the component value type
+         * @return this builder
+         * @since 0.4.0
+         */
+        public <T> Builder data(DataComponentType.Valued<T> type, T value) {
+            Objects.requireNonNull(type, "type");
+            Objects.requireNonNull(value, "value");
+            rawComponents.put(type, value);
+            return this;
+        }
+
+        /**
+         * Applies any non-valued data component outside the controlled allowlist. It is applied but
+         * not snapshotted, like {@link #data(DataComponentType.Valued, Object)}.
+         *
+         * @param type the component type
+         * @return this builder
+         * @since 0.4.0
+         */
+        public Builder data(DataComponentType.NonValued type) {
+            Objects.requireNonNull(type, "type");
+            rawFlags.add(type);
             return this;
         }
 
