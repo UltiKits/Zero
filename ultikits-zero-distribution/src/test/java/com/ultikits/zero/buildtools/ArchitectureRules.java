@@ -29,7 +29,7 @@ public final class ArchitectureRules {
                 .layer("platform")
                 .definedBy(ZERO + ".platform..")
                 .layer("bootstrap")
-                .definedBy(ZERO + ".bootstrap..")
+                .definedBy(ZERO, ZERO + ".bootstrap..")
                 .whereLayer("kernel")
                 .mayOnlyBeAccessedByLayers("game", "platform", "bootstrap")
                 .whereLayer("game")

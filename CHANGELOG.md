@@ -25,6 +25,19 @@ All notable changes to this project are documented here. The format follows
   README (English and Chinese), PROJECT, COMPATIBILITY and CONTRIBUTING.
 - GitHub Actions CI (JDK 25 `verify` plus an isolated kernel lane), PR checklist and issue forms.
 
+### Added (M1 in progress)
+
+- Kernel runtime: `@Component`/`@Service`/`@Autowired`/`@Name`/`@Priority`/`@PostConstruct`/
+  `@PreDestroy`/`@Scheduled`, a constructor-first container, component scanning, a registration
+  ledger, aggregated diagnostics, `ZeroException` and the stable `ZERO-*` error codes.
+- `Zero`, `ZeroBuilder` and `ZeroPlugin`; the composition root wires the Paper runtime backend,
+  scheduler, text backend, listener registration, scheduled tasks and reverse-order close.
+- Text slice: `Text`, `Arg`, `MessageKey`, `TextBackend`, `Messages`; YAML catalogs with locale
+  fallback, MiniMessage rendering, unparsed placeholders and missing-key fallback.
+- Scheduling: `Ticks`, `Scheduler`, Paper task handles, async/sync scheduling and `@Scheduled`.
+- Platform adapters for runtime, scheduling and text; MockBukkit end-to-end activation test.
+- Generated public API index (`compatibility/api-index.json`) with a 60-type budget and Javadoc gate.
+
 ### Notes
 
 - No public API yet: M0 ships governance and the skeleton only. M1 adds the container, entry points

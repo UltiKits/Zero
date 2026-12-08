@@ -1,0 +1,107 @@
+package com.ultikits.zero;
+
+import com.ultikits.zero.bootstrap.internal.ZeroRuntime;
+import java.nio.file.InvalidPathException;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.Objects;
+import java.util.regex.Pattern;
+import org.bukkit.plugin.java.JavaPlugin;
+
+/**
+ * Configures and activates one {@link Zero} instance. A builder is single-use: call {@link
+ * #scan(String)} at least once, optionally change the catalog directory and fallback locale, then
+ * call {@link #enable()}.
+ *
+ * <p>Thread affinity: {@link com.ultikits.zero.kernel.runtime.spi.Affinity#GLOBAL} for {@link
+ * #enable()}.
+ *
+ * @since 0.1.0
+ */
+public final class ZeroBuilder {
+
+    private static final Pattern PACKAGE_PREFIX =
+            Pattern.compile("[a-zA-Z_$][\\w$]*(\\.[a-zA-Z_$][\\w$]*)*");
+
+    private final JavaPlugin plugin;
+    private final List<String> scanPrefixes = new ArrayList<>();
+    private String messagesDirectory = "messages";
+    private Locale localeFallback = Locale.US;
+    private boolean enabled;
+
+    ZeroBuilder(JavaPlugin plugin) {
+        this.plugin = Objects.requireNonNull(plugin, "plugin");
+    }
+
+    /**
+     * Adds a package prefix to scan in the plugin JAR. Only the plugin's own classes are scanned;
+     * server and dependency JARs are never scanned. At least one prefix is required.
+     */
+    public ZeroBuilder scan(String packagePrefix) {
+        Objects.requireNonNull(packagePrefix, "packagePrefix");
+        String prefix = packagePrefix.trim();
+        if (!PACKAGE_PREFIX.matcher(prefix).matches()) {
+            throw new IllegalArgumentException("Invalid package prefix: " + packagePrefix);
+        }
+        if (!scanPrefixes.contains(prefix)) {
+            scanPrefixes.add(prefix);
+        }
+        return this;
+    }
+
+    /**
+     * Sets the catalog directory relative to the plugin data folder; defaults to {@code messages}.
+     */
+    public ZeroBuilder messages(String directory) {
+        Objects.requireNonNull(directory, "directory");
+        Path path;
+        try {
+            path = Path.of(directory);
+        } catch (InvalidPathException exception) {
+            throw new IllegalArgumentException(
+                    "Invalid catalog directory: " + directory, exception);
+        }
+        Path normalized = path.normalize();
+        if (path.isAbsolute() || normalized.startsWith("..")) {
+            throw new IllegalArgumentException(
+                    "The catalog directory must stay inside the plugin data folder");
+        }
+        String value = normalized.toString().replace('\\', '/');
+        if (value.isBlank()) {
+            throw new IllegalArgumentException("The catalog directory must not be empty");
+        }
+        this.messagesDirectory = value;
+        return this;
+    }
+
+    /**
+     * Sets the fallback locale used when the audience has no locale; defaults to {@link Locale#US}.
+     */
+    public ZeroBuilder localeFallback(Locale locale) {
+        this.localeFallback = Objects.requireNonNull(locale, "locale");
+        return this;
+    }
+
+    /**
+     * Discovers components, activates every slice and returns the running instance. Declaration
+     * errors are aggregated into a {@link com.ultikits.zero.kernel.runtime.ZeroException}; on
+     * failure all completed steps are rolled back.
+     */
+    public Zero enable() {
+        if (enabled) {
+            throw new IllegalStateException("This ZeroBuilder has already been enabled");
+        }
+        if (scanPrefixes.isEmpty()) {
+            throw new IllegalStateException("Zero.builder(plugin).scan(packagePrefix) is required");
+        }
+        enabled = true;
+        ZeroRuntime runtime =
+                new ZeroRuntime(
+                        plugin, List.copyOf(scanPrefixes), messagesDirectory, localeFallback);
+        Zero zero = new Zero(runtime);
+        runtime.enable(zero);
+        return zero;
+    }
+}

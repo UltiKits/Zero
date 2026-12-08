@@ -49,4 +49,4 @@ becomes `active` only when the slice that emits it lands with its trigger test.
 | `ZERO-5001` | planned | Close called off the main thread | `close()` runs outside the global thread | Call it from `onDisable` | planned (M1) |
 | `ZERO-5002` | active | Service used after close | A container, scheduler, UI or data call runs after `close()` | Keep a live instance or re-create it | ContainerTest |
 | `ZERO-5003` | planned | Unsupported Paper version | The server is outside the supported baseline | Run Paper 26.3 with Java 25 | planned (M5) |
-| `ZERO-5004` | planned | Message catalog missing | A configured catalog cannot be found | Add the catalog or fix the path | planned (M2) |
+| `ZERO-5004` | active | Message catalog missing or invalid | A configured catalog directory or file cannot be loaded | Add the catalog or fix the path | PaperTextBackendTest |

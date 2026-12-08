@@ -36,7 +36,9 @@ class DependencyPolicyTest {
                     "com.ultikits:ultikits-zero-game:compile",
                     "com.ultikits:ultikits-zero-kernel:compile",
                     "io.papermc.paper:paper-api:provided",
-                    "org.jetbrains:annotations:provided");
+                    "org.jetbrains:annotations:provided",
+                    "org.junit.jupiter:junit-jupiter:test",
+                    "org.assertj:assertj-core:test");
 
     private static final Set<String> DISTRIBUTION_DEPENDENCIES =
             Set.of(
@@ -47,7 +49,8 @@ class DependencyPolicyTest {
                     "org.jetbrains:annotations:provided",
                     "org.junit.jupiter:junit-jupiter:test",
                     "org.assertj:assertj-core:test",
-                    "com.tngtech.archunit:archunit:test");
+                    "com.tngtech.archunit:archunit:test",
+                    "org.mockbukkit.mockbukkit:mockbukkit-v26.3:test");
 
     @Test
     void moduleCoordinatesAreStable() {

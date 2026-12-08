@@ -31,8 +31,8 @@ yet.
 | `ARCH-Z11` | Published POM has no dependencies; only Paper/Adventure appear as `provided`; no agent | Enforcer + POM/JAR tests | `pom.xml`, `DependencyPolicyTest`, `PublishArtifactIT` | implemented |
 | `ARCH-Z12` | Banned package names; every contract package has `package-info.java` | source scan + policy test | `SourceRulesTest`, `RepositoryPolicyTest` | implemented |
 | `ARCH-Z13` | File ≤ 600 lines; public method budget ≤ 20/30 | source scan | `SourceRulesTest` | partial: file length is checked; the method budget is M1 |
-| `ARCH-Z14` | Every registration goes through the registration ledger | source scan + tests | none yet | deferred to M1 with the lifecycle implementation |
-| `ARCH-Z15` | `kernel` tests load no Paper; every slice has a server-free test | module classpath + CI | `KernelLaneTest`, `kernel-lane` job | partial: kernel lane is live; per-slice contract tests arrive with their slices |
+| `ARCH-Z14` | Every registration goes through the registration ledger | ledger + tests | `RegistrationLedgerTest`, `ZeroIntegrationTest` | implemented for listeners and tasks; commands and UI sessions register through the same ledger in M2/M4 |
+| `ARCH-Z15` | `kernel` tests load no Paper; every slice has a server-free test | module classpath + CI | `KernelLaneTest`, `PaperTextBackendTest`, `PaperSchedulerTest`, `ZeroIntegrationTest` | partial: kernel, platform and entry lanes are live; command/config/item/data/UI tests arrive with their slices |
 | `ARCH-Z16` | No runtime download, `System.exit`, global executor or external process | source scan | `SourceRulesTest` | implemented |
 | `GOV-Z01` | Structural changes have an ADR with resolvable references | review process | PR template | partial: the process is documented; the automated reference check is M1 |
 | `GOV-Z02` | API index, deprecation ledger, migration table and changelog stay consistent | consistency test | none yet | deferred with the API index |
@@ -49,6 +49,8 @@ yet.
 | Contract packages, docs presence, ADR shape, error catalog, debt expiry | `RepositoryPolicyTest` | `test` |
 | POM scopes and allowlists | `DependencyPolicyTest` | `test` |
 | Kernel lane classpath | `KernelLaneTest` | `test` (kernel module) |
+| Platform ports and catalog rendering | `PaperTextBackendTest`, `PaperSchedulerTest` | `test` (platform module) |
+| End-to-end activation, listeners, tasks, close | `ZeroIntegrationTest` (MockBukkit) | `test` (distribution) |
 | Self-contained POM, third-party-free JAR, size budget | `PublishArtifactIT` | `verify` (Failsafe) |
 | Structure report | `StructureReportIT` | `verify` (Failsafe) |
 

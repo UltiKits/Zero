@@ -70,6 +70,11 @@
             <artifactId>archunit</artifactId>
             <scope>test</scope>
         </dependency>
+        <dependency>
+            <groupId>org.mockbukkit.mockbukkit</groupId>
+            <artifactId>mockbukkit-v26.3</artifactId>
+            <scope>test</scope>
+        </dependency>
     </dependencies>
 
     <build>

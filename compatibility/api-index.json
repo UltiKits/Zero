@@ -2,9 +2,69 @@
   "schemaVersion": 1,
   "project": "UltiKits-Zero",
   "version": "0.1.0-SNAPSHOT",
-  "typeCount": 14,
+  "typeCount": 24,
   "maxTypes": 60,
   "types": [
+    {
+      "name": "com.ultikits.zero.Zero",
+      "simpleName": "Zero",
+      "kind": "class",
+      "package": "com.ultikits.zero",
+      "layer": "bootstrap",
+      "slice": "entry",
+      "status": "experimental",
+      "since": "0.1.0"
+    },
+    {
+      "name": "com.ultikits.zero.ZeroBuilder",
+      "simpleName": "ZeroBuilder",
+      "kind": "class",
+      "package": "com.ultikits.zero",
+      "layer": "bootstrap",
+      "slice": "entry",
+      "status": "experimental",
+      "since": "0.1.0"
+    },
+    {
+      "name": "com.ultikits.zero.ZeroPlugin",
+      "simpleName": "ZeroPlugin",
+      "kind": "class",
+      "package": "com.ultikits.zero",
+      "layer": "bootstrap",
+      "slice": "entry",
+      "status": "experimental",
+      "since": "0.1.0"
+    },
+    {
+      "name": "com.ultikits.zero.game.runtime.Scheduler",
+      "simpleName": "Scheduler",
+      "kind": "interface",
+      "package": "com.ultikits.zero.game.runtime",
+      "layer": "game",
+      "slice": "runtime",
+      "status": "experimental",
+      "since": "0.1.0"
+    },
+    {
+      "name": "com.ultikits.zero.game.runtime.Ticks",
+      "simpleName": "Ticks",
+      "kind": "record",
+      "package": "com.ultikits.zero.game.runtime",
+      "layer": "game",
+      "slice": "runtime",
+      "status": "experimental",
+      "since": "0.1.0"
+    },
+    {
+      "name": "com.ultikits.zero.game.text.Messages",
+      "simpleName": "Messages",
+      "kind": "class",
+      "package": "com.ultikits.zero.game.text",
+      "layer": "game",
+      "slice": "text",
+      "status": "experimental",
+      "since": "0.1.0"
+    },
     {
       "name": "com.ultikits.zero.kernel.runtime.Autowired",
       "simpleName": "Autowired",
@@ -142,6 +202,46 @@
       "package": "com.ultikits.zero.kernel.runtime.spi",
       "layer": "kernel",
       "slice": "runtime",
+      "status": "experimental",
+      "since": "0.1.0"
+    },
+    {
+      "name": "com.ultikits.zero.kernel.text.Arg",
+      "simpleName": "Arg",
+      "kind": "record",
+      "package": "com.ultikits.zero.kernel.text",
+      "layer": "kernel",
+      "slice": "text",
+      "status": "experimental",
+      "since": "0.1.0"
+    },
+    {
+      "name": "com.ultikits.zero.kernel.text.MessageKey",
+      "simpleName": "MessageKey",
+      "kind": "record",
+      "package": "com.ultikits.zero.kernel.text",
+      "layer": "kernel",
+      "slice": "text",
+      "status": "experimental",
+      "since": "0.1.0"
+    },
+    {
+      "name": "com.ultikits.zero.kernel.text.Text",
+      "simpleName": "Text",
+      "kind": "class",
+      "package": "com.ultikits.zero.kernel.text",
+      "layer": "kernel",
+      "slice": "text",
+      "status": "experimental",
+      "since": "0.1.0"
+    },
+    {
+      "name": "com.ultikits.zero.kernel.text.spi.TextBackend",
+      "simpleName": "TextBackend",
+      "kind": "interface",
+      "package": "com.ultikits.zero.kernel.text.spi",
+      "layer": "kernel",
+      "slice": "text",
       "status": "experimental",
       "since": "0.1.0"
     }

@@ -22,6 +22,15 @@ import java.util.jar.JarFile;
  */
 public final class ComponentScanner {
 
+    /** Lists top-level class names in a plugin JAR or a class directory. */
+    public List<String> classNames(Path location, List<String> prefixes) {
+        Objects.requireNonNull(location, "location");
+        if (java.nio.file.Files.isDirectory(location)) {
+            return classNamesInDirectory(location, prefixes);
+        }
+        return classNamesInJar(location, prefixes);
+    }
+
     /** Lists top-level class names in the plugin JAR that match at least one package prefix. */
     public List<String> classNamesInJar(Path jar, List<String> prefixes) {
         Objects.requireNonNull(jar, "jar");
@@ -59,6 +68,47 @@ public final class ComponentScanner {
         } catch (IOException exception) {
             throw new ZeroException(
                     ErrorCode.DECLARATION_FAILED, "Cannot read the plugin JAR: " + jar, exception);
+        }
+    }
+
+    private List<String> classNamesInDirectory(Path directory, List<String> prefixes) {
+        try (java.util.stream.Stream<Path> files = java.nio.file.Files.walk(directory)) {
+            List<String> classNames = new ArrayList<>();
+            files.filter(path -> path.toString().endsWith(".class"))
+                    .forEach(
+                            path -> {
+                                String relative =
+                                        directory
+                                                .relativize(path)
+                                                .toString()
+                                                .replace('/', '.')
+                                                .replace('\\', '.');
+                                String className =
+                                        relative.substring(
+                                                0, relative.length() - ".class".length());
+                                if (className.contains("$")
+                                        || className.endsWith("module-info")
+                                        || className.endsWith("package-info")) {
+                                    return;
+                                }
+                                boolean matches =
+                                        prefixes.stream()
+                                                .anyMatch(
+                                                        prefix ->
+                                                                className.equals(prefix)
+                                                                        || className.startsWith(
+                                                                                prefix + "."));
+                                if (matches) {
+                                    classNames.add(className);
+                                }
+                            });
+            classNames.sort(Comparator.naturalOrder());
+            return List.copyOf(classNames);
+        } catch (IOException exception) {
+            throw new ZeroException(
+                    ErrorCode.DECLARATION_FAILED,
+                    "Cannot read the plugin classes: " + directory,
+                    exception);
         }
     }
 

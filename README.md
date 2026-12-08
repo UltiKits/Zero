@@ -6,9 +6,9 @@ A strictly layered, zero-dependency Paper plugin library: typed commands, config
 items, data, UI, scheduling and diagnostics — without a plugin host, a module loader or a cloud
 surface.
 
-> **Status: M0 — governance and skeleton (`0.1.0-SNAPSHOT`).** The four-module reactor, executable
-> architecture gates, CI and governance documents exist. The public API (`Zero`, commands,
-> configuration, messages, data, UI) lands in M1. Nothing on this page is a released contract yet.
+> **Status: M1 in progress (`0.1.0-SNAPSHOT`).** The container, lifecycle, diagnostics, entry API,
+> scheduler and message catalogs are implemented and tested. Commands, configuration, items, data
+> and UI are the next slices. Nothing on this page is a released contract yet.
 
 ## Why another library
 
