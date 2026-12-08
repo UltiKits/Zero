@@ -1,6 +1,6 @@
 # Rule inventory and checker status
 
-Status: living document. Baseline: `0.1.0-SNAPSHOT` (M0). Owner: architecture owner. Review: every
+Status: living document. Baseline: `0.1.0` (M0). Owner: architecture owner. Review: every
 rule change and every release.
 
 This page is the single source of truth for **which rules are executable today**. The design
@@ -24,10 +24,10 @@ yet.
 | `ARCH-Z04` | Slices are free of cycles | ArchUnit `SlicesRuleDefinition` | `ArchitectureTest#slicesAreFreeOfCycles` | implemented |
 | `ARCH-Z05` | `Bukkit.*` only in `platform` and `bootstrap` | ArchUnit | `ArchitectureTest#bukkitEntryPointIsOnlyUsedInPlatformOrBootstrap` | implemented |
 | `ARCH-Z06` | No static mutable registries; `ThreadLocal` cleaned or absent | source scan | `SourceRulesTest` | partial: `ThreadLocal` is banned outright and static mutable fields are scanned; the two-instance/unload test is M1 |
-| `ARCH-Z07` | Every public type has an API-index entry, status, `@since`, javadoc | generated API index + Javadoc scan | `ApiIndexTest` | implemented; the committed `compatibility/api-index.json` must match the sources |
+| `ARCH-Z07` | Every public type has an API-index entry, status, `@since`, javadoc | generated API index + Javadoc scan | `ApiIndexTest` | implemented at 59/60 types; the committed `compatibility/api-index.json` must match the sources |
 | `ARCH-Z08` | `.internal` types never appear in stable/provisional signatures | bytecode/signature scan | none yet | deferred to M1 with the API index |
 | `ARCH-Z09` | Platform types stay inside the controlled list; no CraftBukkit/NMS reflection | ArchUnit + source scan | `ArchitectureTest`, `SourceRulesTest` | partial: kernel purity, `platform.data` purity and `setAccessible` (container, platform adapters and the data binder) are executable; the signature allowlist needs the API index |
-| `ARCH-Z10` | No package-name literals, relative resource paths or `ServiceLoader`; resources use absolute paths | source scan + relocation IT | `SourceRulesTest` | partial: source checks are live; the relocation IT is M5 |
+| `ARCH-Z10` | No package-name literals, relative resource paths or `ServiceLoader`; resources use absolute paths | source scan + relocation IT | `SourceRulesTest`, `RelocationIT` | implemented: the JAR contains only `com/ultikits/zero` classes |
 | `ARCH-Z11` | Published POM has no dependencies; only Paper/Adventure appear as `provided`; no agent | Enforcer + POM/JAR tests | `pom.xml`, `DependencyPolicyTest`, `PublishArtifactIT` | implemented |
 | `ARCH-Z12` | Banned package names; every contract package has `package-info.java` | source scan + policy test | `SourceRulesTest`, `RepositoryPolicyTest` | implemented |
 | `ARCH-Z13` | File ≤ 600 lines; public method budget ≤ 20/30 | source scan | `SourceRulesTest` | partial: file length is checked; the method budget is M1 |
@@ -38,11 +38,12 @@ yet.
 | `ARCH-Z21` | UI clicks are cancelled, sessions are removed on quit and forms collect required fields | UI tests | `UiIntegrationTest` | implemented; forms use the Paper chat event |
 | `ARCH-Z17` | Command declarations are validated before registration; duplicate roots are rejected | compiler + tests | `CommandCompilerTest`, `ZeroIntegrationTest` | implemented |
 | `ARCH-Z18` | Configuration validates before mutation; missing keys are written with comments and unknown keys survive | binder + tests | `ZeroIntegrationTest` | implemented; the dedicated binder tests expand in M5 |
+| `GOV-Z05` | Release, Javadoc and coverage gates run on every tag and on `main` | CI + release workflow | `pom.xml`, `.github/workflows/release.yml` | implemented |
 | `ARCH-Z16` | No runtime download, `System.exit`, global executor or external process | source scan | `SourceRulesTest` | implemented |
 | `GOV-Z01` | Structural changes have an ADR with resolvable references | review process | PR template | partial: the process is documented; the automated reference check is M1 |
 | `GOV-Z02` | API index, deprecation ledger, migration table and changelog stay consistent | consistency test | none yet | deferred with the API index |
 | `GOV-Z03` | Error codes are unique, in a declared segment and catalogued | policy test | `RepositoryPolicyTest#errorCodeCatalogIsConsistent` | implemented |
-| `GOV-Z04` | PR and release checklists and changelog stay in sync; release tags are signed | CI + release script | PR template | partial: the PR template and changelog are live; the signed-release script is M5 |
+| `GOV-Z04` | PR and release checklists and changelog stay in sync; release tags are signed | CI + release workflow | `.github/workflows/release.yml`, `docs/releases/` | partial: the tag-driven release workflow is live; signing remains an operator step |
 
 ## 2. Gate locations
 

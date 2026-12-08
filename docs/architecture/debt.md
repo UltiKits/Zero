@@ -1,6 +1,6 @@
 # Structural debt ledger
 
-Status: active. Baseline: `0.1.0-SNAPSHOT` (M0). Owner: architecture owner. Review: every release and
+Status: active. Baseline: `0.1.0` (M0). Owner: architecture owner. Review: every release and
 quarterly.
 
 This ledger records **exceptions that the build cannot avoid yet**. It is not a baseline: no row means

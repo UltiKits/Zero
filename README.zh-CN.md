@@ -5,7 +5,7 @@
 严格分层、零依赖的 Paper 插件库：类型化命令、配置、消息、物品、数据、UI、调度与诊断，
 没有插件宿主、没有模块加载器、没有云连接。
 
-> **状态：M4 进行中（`0.1.0-SNAPSHOT`）。** 容器、生命周期、入口 API、调度、类型化命令、YAML 配置、消息、富物品、
+> **状态：M4 进行中（`0.1.0`）。** 容器、生命周期、入口 API、调度、类型化命令、YAML 配置、消息、富物品、
 > JSON 数据存储与 UI 菜单/表单已经实现并通过测试；`examples/zero-demo` 中的独立示例插件可以基于已发布产物构建。
 > 发布门禁与公共 API 冻结是后续工作；本页内容尚不构成已发布的契约。
 
@@ -65,7 +65,7 @@ export JAVA_HOME=/path/to/jdk-25          # Windows: set JAVA_HOME=...
 ```
 
 `verify` 会生成 `ultikits-zero-distribution/target/structure-report.md` 与 `structure-report.json`。
-shaded 产物位于 `ultikits-zero-distribution/target/UltiKits-Zero-0.1.0-SNAPSHOT.jar`。
+shaded 产物位于 `ultikits-zero-distribution/target/UltiKits-Zero-0.1.0.jar`。
 
 构建必须在 JDK 25 上运行：Enforcer 会以明确信息拒绝其他 JVM，因为格式门禁与 Paper 基线是绑定固定的。
 

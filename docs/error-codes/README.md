@@ -1,6 +1,6 @@
 # Error codes
 
-Status: active. Baseline: `0.1.0-SNAPSHOT` (M0). Owner: diagnostics owner. Review: every new code and
+Status: active. Baseline: `0.1.0` (M0). Owner: diagnostics owner. Review: every new code and
 every release.
 
 Every diagnostic carries a stable `ZERO-NNNN` code. Declaration errors are aggregated and reported

@@ -1,6 +1,6 @@
 # Contributing to UltiKits Zero
 
-Status: living document. Baseline: `0.1.0-SNAPSHOT`. Owner: maintainer. Review: when the workflow changes.
+Status: living document. Baseline: `0.1.0`. Owner: maintainer. Review: when the workflow changes.
 
 Thanks for helping. This repository treats its architecture rules as part of the product, so the
 contribution process is deliberately explicit.

@@ -1,6 +1,6 @@
 # Documentation map
 
-Status: living index. Baseline: `0.1.0-SNAPSHOT` (M0). Owner: docs owner. Review: every release and
+Status: living index. Baseline: `0.1.0` (M5). Owner: docs owner. Review: every release and
 whenever a document moves.
 
 This directory holds the reviewable design and decision records. Everything here is tracked; unlike
@@ -20,6 +20,8 @@ the parent UltiTools repository, there is no local-only portion of `docs/`.
 | [`architecture/rules.md`](architecture/rules.md) | maintainers, reviewers | rule inventory, checker status, M0 scope | rule implementation change | architecture owner |
 | [`architecture/debt.md`](architecture/debt.md) | maintainers | exceptions with owners and expiry | new exception or cleanup | architecture owner |
 | [`error-codes/README.md`](error-codes/README.md) | plugin authors, operators | error-code segments and catalog | new code | diagnostics owner |
+| [`benchmarks.md`](benchmarks.md) | maintainers | benchmark methodology and smoke baseline | hot-path or release change | performance owner |
+| [`releases/`](releases/) | plugin authors, operators | release notes per version | every release | release owner |
 
 ## Reading order
 

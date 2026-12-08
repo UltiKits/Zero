@@ -4,7 +4,7 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/). `0.x` is experimental; see `COMPATIBILITY.md`.
 
-## [Unreleased]
+## [0.1.0] - 2026-12-08
 
 ### Added
 
@@ -68,8 +68,18 @@ All notable changes to this project are documented here. The format follows
 - MockBukkit integration tests for menu clicks, confirmation callbacks, notice delivery and form
   submission through an asynchronous chat event.
 
+### Added (M5)
+
+- API index frozen at 59 of 60 top-level types, with `@since` and Javadoc on every entry.
+- Aggregated Javadoc (`doclint` excluding missing tags), a per-module JaCoCo line-coverage threshold
+  of 25%, and a relocation/libraries integration test that forbids third-party classes in the shaded
+  JAR.
+- Standalone JMH benchmark suite and the published smoke baseline in `docs/benchmarks.md`.
+- Version `0.1.0`, `docs/releases/0.1.0.md`, a tag-driven GitHub release workflow and a CI job that
+  compiles the benchmark suite and the standalone sample.
+
 ### Notes
 
-- No public API yet: M0 ships governance and the skeleton only. M1 adds the container, entry points
-  and the sample plugin.
+- The public surface is provisional until 1.0. `0.x` versions may break; see `COMPATIBILITY.md`.
+- MockBukkit runs the server contract tests; a real Paper server smoke test remains future work.
 - The empty-skeleton ArchUnit override is recorded as `DEBT-Z001` and expires at `0.2.0`.

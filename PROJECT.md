@@ -1,6 +1,6 @@
 # PROJECT.md — UltiKits Zero repository control card
 
-Status: living document. Baseline: `0.1.0-SNAPSHOT` (M0, governance and skeleton). Owner: maintainer.
+Status: living document. Baseline: `0.1.0` (M5 release). Owner: maintainer.
 Review: every release and whenever the build, CI or branch workflow changes.
 
 This file is the single source of truth for **how the repository is built and changed**. Product

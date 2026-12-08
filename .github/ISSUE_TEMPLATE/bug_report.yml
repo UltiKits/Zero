@@ -15,7 +15,7 @@ body:
     attributes:
       label: UltiKits Zero version or commit
       description: Version from the POM, or the commit SHA you built.
-      placeholder: "0.1.0-SNAPSHOT / 1a2b3c4"
+      placeholder: "0.1.0 / 1a2b3c4"
     validations:
       required: true
   - type: input

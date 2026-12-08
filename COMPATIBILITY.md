@@ -1,6 +1,6 @@
 # Compatibility policy
 
-Status: pre-1.0. Baseline: `0.1.0-SNAPSHOT` (M0). Owner: release owner. Review: every release.
+Status: pre-1.0. Baseline: `0.1.0` (M5 release). Owner: release owner. Review: every release.
 
 This file is the single source of truth for **what is promised**. The design document explains why;
 this page states the contract and the non-goals.
@@ -9,20 +9,21 @@ this page states the contract and the non-goals.
 
 | Item | Supported | Checked by |
 | --- | --- | --- |
-| Server | Paper `26.3.build.258-stable` | build dependency; M5 Paper IT |
+| Server | Paper `26.3.build.258-stable` | build dependency; MockBukkit activation IT |
 | Java | 25 | Enforcer `[25,26)` |
 | Text | Adventure `5.2.0` (provided by Paper) | dependency policy |
-| Minecraft API version | `26.3` (declared by consumer plugins) | M5 smoke test |
+| Minecraft API version | `26.3` (declared by consumer plugins) | sample `plugin.yml` |
 
 Only the single baseline above is promised. Supporting multiple Paper or Java versions requires a
 test matrix and a separate decision; adding a version range without a matrix is explicitly banned.
 
 ## 2. Status of the public API
 
-`0.1.0-SNAPSHOT` is **M0**: the reactor, gates and governance exist, but there is no public API yet.
-`Zero`, `ZeroBuilder`, `ZeroPlugin`, commands, configuration, messages, items, data and UI are M1+
-work and are not present in the artifact. Any code that imports `com.ultikits.zero.*` should expect
-breaking changes until 1.0.
+`0.1.0` exposes a **provisional** public surface: 59 top-level types covering `Zero`/`ZeroBuilder`/
+`ZeroPlugin`, commands, configuration, messages, items, data and UI, listed in
+`compatibility/api-index.json`. The index is the source of truth; exceeding 60 types fails the build.
+Semver is not promised before 1.0: names may change in a minor release, but a public type is never
+removed without a deprecation note and a changelog entry.
 
 ## 3. Access modes
 
