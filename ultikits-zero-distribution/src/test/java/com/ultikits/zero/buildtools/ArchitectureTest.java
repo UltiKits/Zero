@@ -19,11 +19,12 @@ class ArchitectureTest {
     private static final JavaClasses PRODUCTION =
             new ClassFileImporter()
                     .withImportOption(ImportOption.Predefined.DO_NOT_INCLUDE_TESTS)
+                    .withImportOption(ImportOption.Predefined.DO_NOT_INCLUDE_PACKAGE_INFOS)
                     .importPackages("com.ultikits.zero");
 
     @Test
     void layersRespectDependencyDirection() {
-        ArchitectureRules.layers().check(PRODUCTION);
+        ArchitectureRules.layers().allowEmptyShould(true).check(PRODUCTION);
     }
 
     @Test

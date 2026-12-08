@@ -89,6 +89,9 @@
 
         <!-- Only ultikits-zero-distribution publishes. The parent and internal modules skip. -->
         <maven.deploy.skip>true</maven.deploy.skip>
+
+        <!-- Set to true to rewrite compatibility/api-index.json from the current sources. -->
+        <zero.api-index.write>false</zero.api-index.write>
     </properties>
 
     <repositories>

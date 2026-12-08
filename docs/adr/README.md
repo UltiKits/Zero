@@ -14,6 +14,7 @@ decision; reversing it requires a new ADR that supersedes the old one, not an ed
 | [0003](0003-controlled-platform-types.md) | A closed allowlist of platform types may appear in public signatures | accepted |
 | [0004](0004-one-artifact-four-modules.md) | Four reactor modules, one shaded published artifact with a flattened POM | accepted |
 | [0005](0005-zero-baseline-and-rules-as-code.md) | No structural baseline; violations fail; exceptions need an ADR and an expiring debt row | accepted |
+| [0006](0006-bootstrap-internal-access.md) | The composition root may import lower-layer internals; no other slice may | accepted |
 
 ## Format
 

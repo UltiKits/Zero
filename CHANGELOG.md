@@ -18,6 +18,8 @@ All notable changes to this project are documented here. The format follows
   static mutable state, `ThreadLocal`, bare threads/executors, `System.out/err`, `printStackTrace`,
   `setAccessible`, process/network APIs, oversized files and `Bukkit.*` outside platform/bootstrap.
 - POM policy, flattened-POM and shaded-JAR gates; structure report generation.
+- Generated public API index (`compatibility/api-index.json`) with a 60-type budget, Javadoc `@since`
+  requirement and a committed-index consistency gate.
 - Contract `package-info.java` files for all kernel and game slices, plus the platform adapter tree.
 - Governance documents: design seed, five ADRs, owners, rule status, debt ledger, error-code catalog,
   README (English and Chinese), PROJECT, COMPATIBILITY and CONTRIBUTING.

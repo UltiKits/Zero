@@ -118,8 +118,9 @@ public final class ArchitectureRules {
     }
 
     /**
-     * A slice may use its own {@code internal} packages from any layer, but no other slice may.
-     * Entry is excluded: the composition root is allowed to import platform internals.
+     * A slice may use its own {@code internal} packages from any layer, but no other slice may. The
+     * composition root is exempt (ADR-0006): {@code bootstrap} must construct kernel and platform
+     * mechanisms, and exposing them as public bridge types would inflate the API.
      */
     public static List<ArchRule> internalPackagesDoNotLeakAcrossSlices() {
         return Slices.OWNED.stream()
@@ -127,7 +128,8 @@ public final class ArchitectureRules {
                         slice ->
                                 noClasses()
                                         .that()
-                                        .resideOutsideOfPackages(ZERO + ".." + slice + "..")
+                                        .resideOutsideOfPackages(
+                                                ZERO + ".." + slice + "..", ZERO + ".bootstrap..")
                                         .should()
                                         .dependOnClassesThat()
                                         .resideInAPackage(ZERO + ".." + slice + ".internal..")

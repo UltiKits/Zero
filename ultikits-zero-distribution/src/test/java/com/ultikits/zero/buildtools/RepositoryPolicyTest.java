@@ -46,7 +46,8 @@ class RepositoryPolicyTest {
                     "0002-adventure-as-text-vocabulary.md",
                     "0003-controlled-platform-types.md",
                     "0004-one-artifact-four-modules.md",
-                    "0005-zero-baseline-and-rules-as-code.md");
+                    "0005-zero-baseline-and-rules-as-code.md",
+                    "0006-bootstrap-internal-access.md");
 
     private static final List<String> REQUIRED_DOCUMENTS =
             List.of(

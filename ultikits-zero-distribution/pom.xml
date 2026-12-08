@@ -171,6 +171,7 @@
                         <zero.project.version>${project.version}</zero.project.version>
                         <zero.distribution.jar>${project.build.directory}/${project.build.finalName}.jar</zero.distribution.jar>
                         <zero.flattened.pom>${project.basedir}/.flattened-pom.xml</zero.flattened.pom>
+                        <zero.api-index.write>${zero.api-index.write}</zero.api-index.write>
                     </systemPropertyVariables>
                 </configuration>
             </plugin>
@@ -187,6 +188,7 @@
                         <zero.project.version>${project.version}</zero.project.version>
                         <zero.distribution.jar>${project.build.directory}/${project.build.finalName}.jar</zero.distribution.jar>
                         <zero.flattened.pom>${project.basedir}/.flattened-pom.xml</zero.flattened.pom>
+                        <zero.api-index.write>${zero.api-index.write}</zero.api-index.write>
                     </systemPropertyVariables>
                 </configuration>
                 <executions>

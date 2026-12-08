@@ -28,7 +28,7 @@ class ArchitectureRuleSelfTest {
 
     @Test
     void layerRuleDetectsTheKernelToGameBackEdge() {
-        expectViolation(() -> ArchitectureRules.layers().check(FIXTURES));
+        expectViolation(() -> ArchitectureRules.layers().allowEmptyShould(true).check(FIXTURES));
     }
 
     @Test

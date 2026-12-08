@@ -43,12 +43,13 @@ the parent UltiTools repository, there is no local-only portion of `docs/`.
 
 | File | Produced by | Committed? |
 | --- | --- | --- |
+| `compatibility/api-index.json` | `ApiIndexTest` with `-Dzero.api-index.write=true` | **yes** |
 | `ultikits-zero-distribution/target/structure-report.md` / `.json` | `StructureReportIT` during `verify` | no |
 | `ultikits-zero-distribution/target/UltiKits-Zero-<version>.jar` | jar + shade | no |
 | `ultikits-zero-distribution/.flattened-pom.xml` | flatten plugin | no |
 
-The API index, deprecation ledger and japicmp reports are M1/release artifacts; `rules.md` records
-their exact status rather than pretending they exist.
+The deprecation ledger and japicmp reports are release artifacts; `rules.md` records their exact
+status rather than pretending they exist.
 
 ## Note on the seed document
 

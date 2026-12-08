@@ -20,11 +20,11 @@ yet.
 | --- | --- | --- | --- | --- |
 | `ARCH-Z01` | `kernel` imports no `org.bukkit` / `io.papermc` / `com.mojang` / `net.minecraft`, calls no `Bukkit.*` | module classpath + ArchUnit | `ArchitectureTest#kernelIsPlatformFree` | implemented |
 | `ARCH-Z02` | Layer direction `bootstrap → platform → game → kernel`; no reverse edge | module graph + ArchUnit `LayeredArchitecture` | `DependencyPolicyTest`, `ArchitectureTest#layersRespectDependencyDirection` | implemented |
-| `ARCH-Z03` | Cross-slice imports go through contract packages; no `.internal` leakage | ArchUnit | `ArchitectureTest#internalPackagesDoNotLeakAcrossSlices` | implemented |
+| `ARCH-Z03` | Cross-slice imports go through contract packages; no `.internal` leakage | ArchUnit | `ArchitectureTest#internalPackagesDoNotLeakAcrossSlices` | implemented; `bootstrap` is exempt as the composition root (ADR-0006) |
 | `ARCH-Z04` | Slices are free of cycles | ArchUnit `SlicesRuleDefinition` | `ArchitectureTest#slicesAreFreeOfCycles` | implemented |
 | `ARCH-Z05` | `Bukkit.*` only in `platform` and `bootstrap` | ArchUnit | `ArchitectureTest#bukkitEntryPointIsOnlyUsedInPlatformOrBootstrap` | implemented |
 | `ARCH-Z06` | No static mutable registries; `ThreadLocal` cleaned or absent | source scan | `SourceRulesTest` | partial: `ThreadLocal` is banned outright and static mutable fields are scanned; the two-instance/unload test is M1 |
-| `ARCH-Z07` | Every public type has an API-index entry, status, `@since`, javadoc | API-index generator | none yet | deferred to M1, before the first public type |
+| `ARCH-Z07` | Every public type has an API-index entry, status, `@since`, javadoc | generated API index + Javadoc scan | `ApiIndexTest` | implemented; the committed `compatibility/api-index.json` must match the sources |
 | `ARCH-Z08` | `.internal` types never appear in stable/provisional signatures | bytecode/signature scan | none yet | deferred to M1 with the API index |
 | `ARCH-Z09` | Platform types stay inside the controlled list; no CraftBukkit/NMS reflection | ArchUnit + source scan | `ArchitectureTest`, `SourceRulesTest` | partial: kernel purity, `platform.data` purity and `setAccessible` are executable; the signature allowlist needs the API index |
 | `ARCH-Z10` | No package-name literals, relative resource paths or `ServiceLoader`; resources use absolute paths | source scan + relocation IT | `SourceRulesTest` | partial: source checks are live; the relocation IT is M5 |
@@ -63,7 +63,7 @@ exception never crosses a major version and never covers a whole package or slic
 
 The M0 skeleton intentionally defers items that need production types or external servers:
 
-1. API index generation and the `platformTypes` allowlist (`ARCH-Z07`, `ARCH-Z08`, `ARCH-Z09` remainder).
+1. The `platformTypes` allowlist and signature scan (`ARCH-Z08`, `ARCH-Z09` remainder).
 2. Registration ledger and its source scan (`ARCH-Z14`).
 3. Double-instance and classloader-unload tests (`ARCH-Z06`).
 4. Public method budget enforcement (`ARCH-Z13` remainder).
