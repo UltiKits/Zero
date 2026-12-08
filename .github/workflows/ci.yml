@@ -138,7 +138,7 @@ jobs:
             maven-${{ runner.os }}-${{ runner.arch }}-sample-
 
       - name: Install the library locally
-        run: ./mvnw -B -ntp -DskipTests install
+        run: ./mvnw -B -ntp -DskipTests -Djacoco.skip=true install
 
       - name: Build the example against the published artifact
         run: ./mvnw -B -ntp -f examples/zero-demo/pom.xml package
@@ -170,7 +170,7 @@ jobs:
             maven-${{ runner.os }}-${{ runner.arch }}-benchmarks-
 
       - name: Install the library locally
-        run: ./mvnw -B -ntp -DskipTests install
+        run: ./mvnw -B -ntp -DskipTests -Djacoco.skip=true install
 
       - name: Build the JMH suite
         run: ./mvnw -B -ntp -f benchmarks/pom.xml package

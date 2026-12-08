@@ -5,7 +5,7 @@ part of the library reactor; it proves the artifact is usable from an ordinary p
 
 ```bash
 # From the repository root:
-./mvnw -B -ntp -DskipTests install
+./mvnw -B -ntp -DskipTests -Djacoco.skip=true install
 ./mvnw -B -ntp -f examples/zero-demo/pom.xml package
 ```
 
