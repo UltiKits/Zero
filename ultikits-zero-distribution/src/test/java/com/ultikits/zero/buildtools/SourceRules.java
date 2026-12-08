@@ -239,13 +239,15 @@ public final class SourceRules {
                 code,
                 "bare threads or executors are not allowed",
                 violations);
-        find(
-                SET_ACCESSIBLE_PATTERN,
-                SET_ACCESSIBLE,
-                file,
-                code,
-                "setAccessible is not allowed",
-                violations);
+        if (!isReflectionAllowed(packageName)) {
+            find(
+                    SET_ACCESSIBLE_PATTERN,
+                    SET_ACCESSIBLE,
+                    file,
+                    code,
+                    "setAccessible is only allowed in the container and platform adapters",
+                    violations);
+        }
         find(
                 PROCESS_OR_NETWORK_PATTERN,
                 PROCESS_OR_NETWORK,
@@ -326,6 +328,13 @@ public final class SourceRules {
     private static String packageOf(String strippedSource) {
         Matcher matcher = PACKAGE_DECLARATION.matcher(strippedSource);
         return matcher.find() ? matcher.group(1) : "";
+    }
+
+    private static boolean isReflectionAllowed(String packageName) {
+        return packageName.equals(ZERO + ".kernel.runtime.internal")
+                || packageName.startsWith(ZERO + ".kernel.runtime.internal.")
+                || packageName.equals(ZERO + ".platform")
+                || packageName.startsWith(ZERO + ".platform.");
     }
 
     private static boolean isPlatformOrBootstrap(String packageName) {

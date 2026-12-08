@@ -2,7 +2,148 @@
   "schemaVersion": 1,
   "project": "UltiKits-Zero",
   "version": "0.1.0-SNAPSHOT",
-  "typeCount": 0,
+  "typeCount": 14,
   "maxTypes": 60,
-  "types": []
+  "types": [
+    {
+      "name": "com.ultikits.zero.kernel.runtime.Autowired",
+      "simpleName": "Autowired",
+      "kind": "annotation",
+      "package": "com.ultikits.zero.kernel.runtime",
+      "layer": "kernel",
+      "slice": "runtime",
+      "status": "experimental",
+      "since": "0.1.0"
+    },
+    {
+      "name": "com.ultikits.zero.kernel.runtime.Component",
+      "simpleName": "Component",
+      "kind": "annotation",
+      "package": "com.ultikits.zero.kernel.runtime",
+      "layer": "kernel",
+      "slice": "runtime",
+      "status": "experimental",
+      "since": "0.1.0"
+    },
+    {
+      "name": "com.ultikits.zero.kernel.runtime.Diagnostic",
+      "simpleName": "Diagnostic",
+      "kind": "record",
+      "package": "com.ultikits.zero.kernel.runtime",
+      "layer": "kernel",
+      "slice": "runtime",
+      "status": "experimental",
+      "since": "0.1.0"
+    },
+    {
+      "name": "com.ultikits.zero.kernel.runtime.ErrorCode",
+      "simpleName": "ErrorCode",
+      "kind": "class",
+      "package": "com.ultikits.zero.kernel.runtime",
+      "layer": "kernel",
+      "slice": "runtime",
+      "status": "experimental",
+      "since": "0.1.0"
+    },
+    {
+      "name": "com.ultikits.zero.kernel.runtime.Name",
+      "simpleName": "Name",
+      "kind": "annotation",
+      "package": "com.ultikits.zero.kernel.runtime",
+      "layer": "kernel",
+      "slice": "runtime",
+      "status": "experimental",
+      "since": "0.1.0"
+    },
+    {
+      "name": "com.ultikits.zero.kernel.runtime.PostConstruct",
+      "simpleName": "PostConstruct",
+      "kind": "annotation",
+      "package": "com.ultikits.zero.kernel.runtime",
+      "layer": "kernel",
+      "slice": "runtime",
+      "status": "experimental",
+      "since": "0.1.0"
+    },
+    {
+      "name": "com.ultikits.zero.kernel.runtime.PreDestroy",
+      "simpleName": "PreDestroy",
+      "kind": "annotation",
+      "package": "com.ultikits.zero.kernel.runtime",
+      "layer": "kernel",
+      "slice": "runtime",
+      "status": "experimental",
+      "since": "0.1.0"
+    },
+    {
+      "name": "com.ultikits.zero.kernel.runtime.Priority",
+      "simpleName": "Priority",
+      "kind": "annotation",
+      "package": "com.ultikits.zero.kernel.runtime",
+      "layer": "kernel",
+      "slice": "runtime",
+      "status": "experimental",
+      "since": "0.1.0"
+    },
+    {
+      "name": "com.ultikits.zero.kernel.runtime.Scheduled",
+      "simpleName": "Scheduled",
+      "kind": "annotation",
+      "package": "com.ultikits.zero.kernel.runtime",
+      "layer": "kernel",
+      "slice": "runtime",
+      "status": "experimental",
+      "since": "0.1.0"
+    },
+    {
+      "name": "com.ultikits.zero.kernel.runtime.Service",
+      "simpleName": "Service",
+      "kind": "annotation",
+      "package": "com.ultikits.zero.kernel.runtime",
+      "layer": "kernel",
+      "slice": "runtime",
+      "status": "experimental",
+      "since": "0.1.0"
+    },
+    {
+      "name": "com.ultikits.zero.kernel.runtime.ZeroException",
+      "simpleName": "ZeroException",
+      "kind": "class",
+      "package": "com.ultikits.zero.kernel.runtime",
+      "layer": "kernel",
+      "slice": "runtime",
+      "status": "experimental",
+      "since": "0.1.0"
+    },
+    {
+      "name": "com.ultikits.zero.kernel.runtime.spi.Affinity",
+      "simpleName": "Affinity",
+      "kind": "enum",
+      "package": "com.ultikits.zero.kernel.runtime.spi",
+      "layer": "kernel",
+      "slice": "runtime",
+      "status": "experimental",
+      "since": "0.1.0"
+    },
+    {
+      "name": "com.ultikits.zero.kernel.runtime.spi.RuntimeBackend",
+      "simpleName": "RuntimeBackend",
+      "kind": "interface",
+      "package": "com.ultikits.zero.kernel.runtime.spi",
+      "layer": "kernel",
+      "slice": "runtime",
+      "status": "experimental",
+      "since": "0.1.0"
+    },
+    {
+      "name": "com.ultikits.zero.kernel.runtime.spi.TaskHandle",
+      "simpleName": "TaskHandle",
+      "kind": "interface",
+      "package": "com.ultikits.zero.kernel.runtime.spi",
+      "layer": "kernel",
+      "slice": "runtime",
+      "status": "experimental",
+      "since": "0.1.0"
+    }
+  ]
 }

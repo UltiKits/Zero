@@ -30,6 +30,7 @@ becomes `active` only when the slice that emits it lands with its trigger test.
 
 | Code | Status | Summary | Trigger | Fix | Test |
 | --- | --- | --- | --- | --- | --- |
+| `ZERO-1100` | active | Declaration validation failed | One or more declaration errors were aggregated before activation | Fix the reported declarations and restart | ErrorCodeTest |
 | `ZERO-1101` | planned | Duplicate command route | Two subcommands compile to the same path | Rename or remove one route | planned (M2) |
 | `ZERO-1102` | planned | Non-public subcommand | A command method is not public | Make the method public | planned (M2) |
 | `ZERO-1103` | planned | Argument cannot be parsed | Input does not match the declared argument type | Correct the value or the usage | planned (M2) |
@@ -42,10 +43,10 @@ becomes `active` only when the slice that emits it lands with its trigger test.
 | `ZERO-3102` | planned | Data file is corrupt | JSON parsing fails at startup | Restore the renamed `.corrupt-*` file | planned (M3) |
 | `ZERO-3103` | planned | Atomic write failed | The temporary file cannot be written or renamed | Check disk space and permissions | planned (M3) |
 | `ZERO-3104` | planned | Transaction timed out | A transaction exceeded its deadline | Reduce the batch or raise the timeout | planned (M3) |
-| `ZERO-4101` | planned | Circular dependency | The container found a constructor cycle | Break the cycle with a provider or a value | planned (M1) |
-| `ZERO-4102` | planned | Ambiguous implementation | Several beans implement one interface without `@Priority` or `@Name` | Disambiguate the injection | planned (M1) |
-| `ZERO-4103` | planned | Inaccessible constructor | A component has no usable constructor | Add a public or package-visible constructor | planned (M1) |
+| `ZERO-4101` | active | Circular dependency | The container found a constructor or field cycle | Break the cycle with a value object or a different ownership | ContainerTest |
+| `ZERO-4102` | active | Ambiguous implementation | Several beans match an injection point without a unique `@Priority` or `@Name` | Disambiguate the injection | ContainerTest |
+| `ZERO-4103` | active | Inaccessible or invalid component constructor | A component has no usable constructor, injects a missing bean, or declares an invalid injection point | Fix the component declaration | ContainerTest |
 | `ZERO-5001` | planned | Close called off the main thread | `close()` runs outside the global thread | Call it from `onDisable` | planned (M1) |
-| `ZERO-5002` | planned | Service used after close | A scheduler, UI or data call runs after `close()` | Keep a live instance or re-create it | planned (M1) |
+| `ZERO-5002` | active | Service used after close | A container, scheduler, UI or data call runs after `close()` | Keep a live instance or re-create it | ContainerTest |
 | `ZERO-5003` | planned | Unsupported Paper version | The server is outside the supported baseline | Run Paper 26.3 with Java 25 | planned (M5) |
 | `ZERO-5004` | planned | Message catalog missing | A configured catalog cannot be found | Add the catalog or fix the path | planned (M2) |
