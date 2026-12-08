@@ -38,6 +38,18 @@ All notable changes to this project are documented here. The format follows
 - Platform adapters for runtime, scheduling and text; MockBukkit end-to-end activation test.
 - Generated public API index (`compatibility/api-index.json`) with a 60-type budget and Javadoc gate.
 
+### Added (M2)
+
+- Typed commands: `@Command`, `@Subcommand`, `@Arg`, `@Sender`, `@Cooldown`, `@Async`, route
+  matching, optional/greedy arguments, built-in parsers, custom `ArgumentType`s, tab completion,
+  `SuggestionProvider`s and Paper command-map registration with rollback.
+- Command validation before registration: duplicate roots/routes, non-public methods, unknown
+  types, invalid greedy/optional ordering and unknown suggestion keys are aggregated.
+- YAML configuration: `@ConfigFile`, `@Entry`, `@Range`, `@Pattern`, `@Size`, `@NotEmpty`,
+  `ConfigModel`, nested paths, locale-independent values, comment-preserving generation of missing
+  keys, atomic writes and reload-with-old-snapshot-on-invalid.
+- A standalone `examples/zero-demo` plugin compiled against the published artifact, with CI coverage.
+
 ### Notes
 
 - No public API yet: M0 ships governance and the skeleton only. M1 adds the container, entry points

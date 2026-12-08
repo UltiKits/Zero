@@ -31,8 +31,10 @@ yet.
 | `ARCH-Z11` | Published POM has no dependencies; only Paper/Adventure appear as `provided`; no agent | Enforcer + POM/JAR tests | `pom.xml`, `DependencyPolicyTest`, `PublishArtifactIT` | implemented |
 | `ARCH-Z12` | Banned package names; every contract package has `package-info.java` | source scan + policy test | `SourceRulesTest`, `RepositoryPolicyTest` | implemented |
 | `ARCH-Z13` | File ≤ 600 lines; public method budget ≤ 20/30 | source scan | `SourceRulesTest` | partial: file length is checked; the method budget is M1 |
-| `ARCH-Z14` | Every registration goes through the registration ledger | ledger + tests | `RegistrationLedgerTest`, `ZeroIntegrationTest` | implemented for listeners and tasks; commands and UI sessions register through the same ledger in M2/M4 |
-| `ARCH-Z15` | `kernel` tests load no Paper; every slice has a server-free test | module classpath + CI | `KernelLaneTest`, `PaperTextBackendTest`, `PaperSchedulerTest`, `ZeroIntegrationTest` | partial: kernel, platform and entry lanes are live; command/config/item/data/UI tests arrive with their slices |
+| `ARCH-Z14` | Every registration goes through the registration ledger | ledger + tests | `RegistrationLedgerTest`, `ZeroIntegrationTest` | implemented for commands, listeners and tasks; UI sessions register through the same ledger in M4 |
+| `ARCH-Z15` | `kernel` tests load no Paper; every slice has a server-free test | module classpath + CI | `KernelLaneTest`, `CommandCompilerTest`, `PaperTextBackendTest`, `PaperSchedulerTest`, `ZeroIntegrationTest` | partial: kernel, command, platform and entry lanes are live; item/data/UI tests arrive with their slices |
+| `ARCH-Z17` | Command declarations are validated before registration; duplicate roots are rejected | compiler + tests | `CommandCompilerTest`, `ZeroIntegrationTest` | implemented |
+| `ARCH-Z18` | Configuration validates before mutation; missing keys are written with comments and unknown keys survive | binder + tests | `ZeroIntegrationTest` | implemented; the dedicated binder tests expand in M5 |
 | `ARCH-Z16` | No runtime download, `System.exit`, global executor or external process | source scan | `SourceRulesTest` | implemented |
 | `GOV-Z01` | Structural changes have an ADR with resolvable references | review process | PR template | partial: the process is documented; the automated reference check is M1 |
 | `GOV-Z02` | API index, deprecation ledger, migration table and changelog stay consistent | consistency test | none yet | deferred with the API index |

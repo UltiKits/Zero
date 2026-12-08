@@ -6,9 +6,10 @@ A strictly layered, zero-dependency Paper plugin library: typed commands, config
 items, data, UI, scheduling and diagnostics — without a plugin host, a module loader or a cloud
 surface.
 
-> **Status: M1 in progress (`0.1.0-SNAPSHOT`).** The container, lifecycle, diagnostics, entry API,
-> scheduler and message catalogs are implemented and tested. Commands, configuration, items, data
-> and UI are the next slices. Nothing on this page is a released contract yet.
+> **Status: M2 in progress (`0.1.0-SNAPSHOT`).** The container, lifecycle, diagnostics, entry API,
+> scheduler, typed commands, YAML configuration and message catalogs are implemented and tested.
+> The standalone sample in `examples/zero-demo` builds against the published artifact. Items, data
+> and UI are the next slices; nothing on this page is a released contract yet.
 
 ## Why another library
 
@@ -50,8 +51,8 @@ singleton and no network lifecycle.
 | Milestone | Scope |
 | --- | --- |
 | **M0** (current) | Governance, 4-module skeleton, gates, CI |
-| M1 | Kernel runtime (container, lifecycle, ledger, diagnostics, scanner), `Zero`/`ZeroBuilder`/`ZeroPlugin`, sample plugin, first command/config/message |
-| M2 | Command, configuration and text slices |
+| M1 | Kernel runtime (container, lifecycle, ledger, diagnostics, scanner), `Zero`/`ZeroBuilder`/`ZeroPlugin`, sample plugin, first command/config/message — **done** |
+| M2 | Command, configuration and text slices — **done** |
 | M3 | Items and JSON data storage |
 | M4 | Inventory UI, dialogs, scheduling and event scanning |
 | M5 | Relocation and `libraries` ITs, benchmarks, docs, `0.1.0` release gate |
