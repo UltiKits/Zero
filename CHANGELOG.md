@@ -50,6 +50,15 @@ All notable changes to this project are documented here. The format follows
   keys, atomic writes and reload-with-old-snapshot-on-invalid.
 - A standalone `examples/zero-demo` plugin compiled against the published artifact, with CI coverage.
 
+### Added (M3)
+
+- Rich items: immutable `ItemSpec` builders, MiniMessage names and lore, glow, custom model data,
+  stable PDC markers and a JSON snapshot; `Items.render`/`Items.read` round-trip and `ItemRenderer`.
+- Data: `DataStore`, typed `Repository`, `@Table`/`@Column`, unique/key validation, equality
+  `Query`, `Page`, atomic JSON files, corrupt-file quarantine and single-threaded transactions.
+- Item and data integration tests, including MockBukkit item round-trips and restart/rollback
+  persistence.
+
 ### Notes
 
 - No public API yet: M0 ships governance and the skeleton only. M1 adds the container, entry points

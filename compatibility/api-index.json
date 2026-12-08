@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "project": "UltiKits-Zero",
   "version": "0.1.0-SNAPSHOT",
-  "typeCount": 41,
+  "typeCount": 52,
   "maxTypes": 60,
   "types": [
     {
@@ -52,6 +52,116 @@
       "package": "com.ultikits.zero.game.command",
       "layer": "game",
       "slice": "command",
+      "status": "experimental",
+      "since": "0.1.0"
+    },
+    {
+      "name": "com.ultikits.zero.game.data.Column",
+      "simpleName": "Column",
+      "kind": "annotation",
+      "package": "com.ultikits.zero.game.data",
+      "layer": "game",
+      "slice": "data",
+      "status": "experimental",
+      "since": "0.1.0"
+    },
+    {
+      "name": "com.ultikits.zero.game.data.DataStore",
+      "simpleName": "DataStore",
+      "kind": "class",
+      "package": "com.ultikits.zero.game.data",
+      "layer": "game",
+      "slice": "data",
+      "status": "experimental",
+      "since": "0.1.0"
+    },
+    {
+      "name": "com.ultikits.zero.game.data.Entity",
+      "simpleName": "Entity",
+      "kind": "class",
+      "package": "com.ultikits.zero.game.data",
+      "layer": "game",
+      "slice": "data",
+      "status": "experimental",
+      "since": "0.1.0"
+    },
+    {
+      "name": "com.ultikits.zero.game.data.Page",
+      "simpleName": "Page",
+      "kind": "record",
+      "package": "com.ultikits.zero.game.data",
+      "layer": "game",
+      "slice": "data",
+      "status": "experimental",
+      "since": "0.1.0"
+    },
+    {
+      "name": "com.ultikits.zero.game.data.Query",
+      "simpleName": "Query",
+      "kind": "class",
+      "package": "com.ultikits.zero.game.data",
+      "layer": "game",
+      "slice": "data",
+      "status": "experimental",
+      "since": "0.1.0"
+    },
+    {
+      "name": "com.ultikits.zero.game.data.Repository",
+      "simpleName": "Repository",
+      "kind": "interface",
+      "package": "com.ultikits.zero.game.data",
+      "layer": "game",
+      "slice": "data",
+      "status": "experimental",
+      "since": "0.1.0"
+    },
+    {
+      "name": "com.ultikits.zero.game.data.Table",
+      "simpleName": "Table",
+      "kind": "annotation",
+      "package": "com.ultikits.zero.game.data",
+      "layer": "game",
+      "slice": "data",
+      "status": "experimental",
+      "since": "0.1.0"
+    },
+    {
+      "name": "com.ultikits.zero.game.item.ItemMarker",
+      "simpleName": "ItemMarker",
+      "kind": "class",
+      "package": "com.ultikits.zero.game.item",
+      "layer": "game",
+      "slice": "item",
+      "status": "experimental",
+      "since": "0.1.0"
+    },
+    {
+      "name": "com.ultikits.zero.game.item.ItemSpec",
+      "simpleName": "ItemSpec",
+      "kind": "class",
+      "package": "com.ultikits.zero.game.item",
+      "layer": "game",
+      "slice": "item",
+      "status": "experimental",
+      "since": "0.1.0"
+    },
+    {
+      "name": "com.ultikits.zero.game.item.Items",
+      "simpleName": "Items",
+      "kind": "class",
+      "package": "com.ultikits.zero.game.item",
+      "layer": "game",
+      "slice": "item",
+      "status": "experimental",
+      "since": "0.1.0"
+    },
+    {
+      "name": "com.ultikits.zero.game.item.spi.ItemRenderer",
+      "simpleName": "ItemRenderer",
+      "kind": "interface",
+      "package": "com.ultikits.zero.game.item.spi",
+      "layer": "game",
+      "slice": "item",
       "status": "experimental",
       "since": "0.1.0"
     },

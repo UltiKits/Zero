@@ -40,6 +40,8 @@ public final class ErrorCode {
     public static final ErrorCode DATA_INVALID_TABLE =
             new ErrorCode("ZERO-3101", "Illegal table name");
     public static final ErrorCode DATA_CORRUPT = new ErrorCode("ZERO-3102", "Data file is corrupt");
+    public static final ErrorCode DATA_INVALID_ENTITY =
+            new ErrorCode("ZERO-3105", "Entity declaration is invalid");
     public static final ErrorCode DATA_WRITE_FAILED =
             new ErrorCode("ZERO-3103", "Atomic write failed");
     public static final ErrorCode DATA_TRANSACTION_TIMEOUT =

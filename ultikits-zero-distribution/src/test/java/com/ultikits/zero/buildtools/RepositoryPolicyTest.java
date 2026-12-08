@@ -35,6 +35,7 @@ class RepositoryPolicyTest {
                     "game.command",
                     "game.command.spi",
                     "game.text",
+                    "game.data",
                     "game.item",
                     "game.item.spi",
                     "game.ui",

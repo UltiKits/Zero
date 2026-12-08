@@ -41,9 +41,10 @@ becomes `active` only when the slice that emits it lands with its trigger test.
 | `ZERO-2101` | planned | Duplicate configuration key | The same path exists as both a nested and a flat key | Keep one spelling and remove the other | planned (M2) |
 | `ZERO-2102` | active | Configuration validation failed | A field violates a range, pattern, size or nullability constraint, or the file cannot be parsed | Fix the value or the constraint | ZeroIntegrationTest |
 | `ZERO-2103` | planned | Configuration file not writable | The file or directory denies writes | Fix permissions or the path | planned (M2) |
-| `ZERO-3101` | planned | Illegal table name | A table name is empty or contains characters outside `[a-z0-9_]` | Rename the table | planned (M3) |
-| `ZERO-3102` | planned | Data file is corrupt | JSON parsing fails at startup | Restore the renamed `.corrupt-*` file | planned (M3) |
-| `ZERO-3103` | planned | Atomic write failed | The temporary file cannot be written or renamed | Check disk space and permissions | planned (M3) |
+| `ZERO-3101` | active | Illegal table name | A table name is empty or contains characters outside `[a-z0-9_]` | Rename the table | DataStoreTest |
+| `ZERO-3102` | active | Data file is corrupt | JSON parsing fails at startup | Restore the renamed `.corrupt-*` file | DataStoreTest |
+| `ZERO-3103` | active | Atomic write failed | The temporary file cannot be written or renamed | Check disk space and permissions | DataStoreTest |
+| `ZERO-3105` | active | Entity declaration is invalid | An entity lacks `@Table`, uses an unsupported column type or declares duplicate columns | Fix the entity class | DataStoreTest |
 | `ZERO-3104` | planned | Transaction timed out | A transaction exceeded its deadline | Reduce the batch or raise the timeout | planned (M3) |
 | `ZERO-4101` | active | Circular dependency | The container found a constructor or field cycle | Break the cycle with a value object or a different ownership | ContainerTest |
 | `ZERO-4102` | active | Ambiguous implementation | Several beans match an injection point without a unique `@Priority` or `@Name` | Disambiguate the injection | ContainerTest |
