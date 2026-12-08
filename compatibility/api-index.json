@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "project": "UltiKits-Zero",
   "version": "0.1.0-SNAPSHOT",
-  "typeCount": 52,
+  "typeCount": 59,
   "maxTypes": 60,
   "types": [
     {
@@ -192,6 +192,76 @@
       "package": "com.ultikits.zero.game.text",
       "layer": "game",
       "slice": "text",
+      "status": "experimental",
+      "since": "0.1.0"
+    },
+    {
+      "name": "com.ultikits.zero.game.ui.Button",
+      "simpleName": "Button",
+      "kind": "class",
+      "package": "com.ultikits.zero.game.ui",
+      "layer": "game",
+      "slice": "ui",
+      "status": "experimental",
+      "since": "0.1.0"
+    },
+    {
+      "name": "com.ultikits.zero.game.ui.Confirm",
+      "simpleName": "Confirm",
+      "kind": "class",
+      "package": "com.ultikits.zero.game.ui",
+      "layer": "game",
+      "slice": "ui",
+      "status": "experimental",
+      "since": "0.1.0"
+    },
+    {
+      "name": "com.ultikits.zero.game.ui.Form",
+      "simpleName": "Form",
+      "kind": "class",
+      "package": "com.ultikits.zero.game.ui",
+      "layer": "game",
+      "slice": "ui",
+      "status": "experimental",
+      "since": "0.1.0"
+    },
+    {
+      "name": "com.ultikits.zero.game.ui.Menu",
+      "simpleName": "Menu",
+      "kind": "class",
+      "package": "com.ultikits.zero.game.ui",
+      "layer": "game",
+      "slice": "ui",
+      "status": "experimental",
+      "since": "0.1.0"
+    },
+    {
+      "name": "com.ultikits.zero.game.ui.Notice",
+      "simpleName": "Notice",
+      "kind": "record",
+      "package": "com.ultikits.zero.game.ui",
+      "layer": "game",
+      "slice": "ui",
+      "status": "experimental",
+      "since": "0.1.0"
+    },
+    {
+      "name": "com.ultikits.zero.game.ui.UiService",
+      "simpleName": "UiService",
+      "kind": "class",
+      "package": "com.ultikits.zero.game.ui",
+      "layer": "game",
+      "slice": "ui",
+      "status": "experimental",
+      "since": "0.1.0"
+    },
+    {
+      "name": "com.ultikits.zero.game.ui.spi.UiBackend",
+      "simpleName": "UiBackend",
+      "kind": "interface",
+      "package": "com.ultikits.zero.game.ui.spi",
+      "layer": "game",
+      "slice": "ui",
       "status": "experimental",
       "since": "0.1.0"
     },

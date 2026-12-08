@@ -3,6 +3,7 @@ package com.ultikits.zero;
 import com.ultikits.zero.bootstrap.internal.ZeroRuntime;
 import com.ultikits.zero.game.runtime.Scheduler;
 import com.ultikits.zero.game.text.Messages;
+import com.ultikits.zero.game.ui.UiService;
 import java.util.Objects;
 import java.util.logging.Logger;
 import org.bukkit.plugin.java.JavaPlugin;
@@ -31,6 +32,11 @@ public final class Zero {
     /** Starts building a Zero instance for the given plugin. */
     public static ZeroBuilder builder(JavaPlugin plugin) {
         return new ZeroBuilder(Objects.requireNonNull(plugin, "plugin"));
+    }
+
+    /** The UI facade owned by this instance. */
+    public UiService ui() {
+        return runtime.ui();
     }
 
     /** The scheduler owned by this instance. */

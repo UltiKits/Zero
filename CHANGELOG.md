@@ -59,6 +59,15 @@ All notable changes to this project are documented here. The format follows
 - Item and data integration tests, including MockBukkit item round-trips and restart/rollback
   persistence.
 
+### Added (M4)
+
+- UI contracts: `Menu`, `Button`, `Notice`, `Confirm`, `Form`, `UiService` and `UiBackend`, with
+  chest menus, clickable buttons, confirmations, chat notices and chat-driven multi-field forms.
+- Paper UI backend with inventory-holder isolation, click cancellation, quit cleanup and a
+  single listener registered through the runtime port; `Zero.ui()` exposes the facade.
+- MockBukkit integration tests for menu clicks, confirmation callbacks, notice delivery and form
+  submission through an asynchronous chat event.
+
 ### Notes
 
 - No public API yet: M0 ships governance and the skeleton only. M1 adds the container, entry points

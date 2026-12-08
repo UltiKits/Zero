@@ -6,10 +6,11 @@ A strictly layered, zero-dependency Paper plugin library: typed commands, config
 items, data, UI, scheduling and diagnostics — without a plugin host, a module loader or a cloud
 surface.
 
-> **Status: M3 in progress (`0.1.0-SNAPSHOT`).** The container, lifecycle, entry API, scheduler,
-> typed commands, YAML configuration, messages, rich items and JSON data stores are implemented and
-> tested. The standalone sample in `examples/zero-demo` builds against the published artifact. UI
-> and the release gates are the next slices; nothing on this page is a released contract yet.
+> **Status: M4 in progress (`0.1.0-SNAPSHOT`).** The container, lifecycle, entry API, scheduler,
+> typed commands, YAML configuration, messages, rich items, JSON data stores and UI menus/forms are
+> implemented and tested. The standalone sample in `examples/zero-demo` builds against the published
+> artifact. Release gates and the public API freeze remain; nothing on this page is a released
+> contract yet.
 
 ## Why another library
 

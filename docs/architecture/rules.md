@@ -32,9 +32,10 @@ yet.
 | `ARCH-Z12` | Banned package names; every contract package has `package-info.java` | source scan + policy test | `SourceRulesTest`, `RepositoryPolicyTest` | implemented |
 | `ARCH-Z13` | File ≤ 600 lines; public method budget ≤ 20/30 | source scan | `SourceRulesTest` | partial: file length is checked; the method budget is M1 |
 | `ARCH-Z14` | Every registration goes through the registration ledger | ledger + tests | `RegistrationLedgerTest`, `ZeroIntegrationTest` | implemented for commands, listeners and tasks; UI sessions register through the same ledger in M4 |
-| `ARCH-Z15` | `kernel` tests load no Paper; every slice has a server-free test | module classpath + CI | `KernelLaneTest`, `CommandCompilerTest`, `PaperTextBackendTest`, `PaperSchedulerTest`, `ItemsTest`, `DataStoreTest`, `ZeroIntegrationTest` | partial: kernel, command, platform, item, data and entry lanes are live; the UI lane arrives with M4 |
+| `ARCH-Z15` | `kernel` tests load no Paper; every slice has a server-free test | module classpath + CI | `KernelLaneTest`, `CommandCompilerTest`, `PaperTextBackendTest`, `PaperSchedulerTest`, `ItemsTest`, `DataStoreTest`, `UiIntegrationTest`, `ZeroIntegrationTest` | partial: every implemented slice has a lane; UI tests need MockBukkit because the port returns Bukkit types |
 | `ARCH-Z19` | Rich items keep a stable marker and a JSON snapshot; rendering is reversible | item tests | `ItemsTest` | implemented |
 | `ARCH-Z20` | Data declarations are validated, corrupt files quarantined and writes atomic | data tests | `DataStoreTest` | implemented |
+| `ARCH-Z21` | UI clicks are cancelled, sessions are removed on quit and forms collect required fields | UI tests | `UiIntegrationTest` | implemented; forms use the Paper chat event |
 | `ARCH-Z17` | Command declarations are validated before registration; duplicate roots are rejected | compiler + tests | `CommandCompilerTest`, `ZeroIntegrationTest` | implemented |
 | `ARCH-Z18` | Configuration validates before mutation; missing keys are written with comments and unknown keys survive | binder + tests | `ZeroIntegrationTest` | implemented; the dedicated binder tests expand in M5 |
 | `ARCH-Z16` | No runtime download, `System.exit`, global executor or external process | source scan | `SourceRulesTest` | implemented |

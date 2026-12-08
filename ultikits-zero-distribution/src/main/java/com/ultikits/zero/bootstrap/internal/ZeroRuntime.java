@@ -4,6 +4,7 @@ import com.ultikits.zero.Zero;
 import com.ultikits.zero.game.command.SuggestionProvider;
 import com.ultikits.zero.game.runtime.Scheduler;
 import com.ultikits.zero.game.text.Messages;
+import com.ultikits.zero.game.ui.UiService;
 import com.ultikits.zero.kernel.command.ArgumentType;
 import com.ultikits.zero.kernel.config.ConfigModel;
 import com.ultikits.zero.kernel.runtime.Diagnostics;
@@ -20,6 +21,7 @@ import com.ultikits.zero.platform.paper.config.internal.YamlConfigBinder;
 import com.ultikits.zero.platform.paper.runtime.internal.PaperRuntimeBackend;
 import com.ultikits.zero.platform.paper.runtime.internal.PaperScheduler;
 import com.ultikits.zero.platform.paper.text.internal.PaperTextBackend;
+import com.ultikits.zero.platform.paper.ui.internal.PaperUiBackend;
 import java.net.URISyntaxException;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -53,6 +55,7 @@ public final class ZeroRuntime {
     private final Scheduler scheduler;
 
     private Messages messages;
+    private UiService uiService;
     private Container container;
     private boolean running;
     private boolean closed;
@@ -112,6 +115,9 @@ public final class ZeroRuntime {
             commands = commandClasses.size();
 
             container = new Container(componentClasses, diagnostics);
+            PaperUiBackend uiBackend = new PaperUiBackend(plugin, backend, scheduler);
+            uiService = new UiService(uiBackend);
+            ledger.add("ui", uiBackend::shutdown);
             PaperTextBackend textBackend = new PaperTextBackend(plugin.getLogger());
             Path catalogDirectory = plugin.getDataFolder().toPath().resolve(messagesDirectory);
             messages = new Messages(namespace(), textBackend, localeFallback, catalogDirectory);
@@ -157,6 +163,11 @@ public final class ZeroRuntime {
     public Scheduler scheduler() {
         ensureOpen();
         return scheduler;
+    }
+
+    public UiService ui() {
+        ensureOpen();
+        return uiService;
     }
 
     public Messages messages() {
@@ -253,6 +264,7 @@ public final class ZeroRuntime {
         container.registerSingleton(RuntimeBackend.class, backend);
         container.registerSingleton(Scheduler.class, scheduler);
         container.registerSingleton(Messages.class, messages);
+        container.registerSingleton(UiService.class, uiService);
         container.registerSingleton(TextBackend.class, textBackend);
         container.registerSingleton(Logger.class, plugin.getLogger());
         container.registerSingleton(Zero.class, zero);
