@@ -1,0 +1,44 @@
+# Maven build output
+target/
+.flattened-pom.xml
+dependency-reduced-pom.xml
+
+# Maven wrapper artifacts (the only-script wrapper keeps no JAR here)
+.mvn/wrapper/maven-wrapper.jar
+.mvn/timing.properties
+
+# IDE
+.idea/
+.vscode/
+*.iml
+*.ipr
+*.iws
+out/
+
+# OS
+.DS_Store
+.AppleDouble
+.LSOverride
+._*
+Thumbs.db
+Desktop.ini
+
+# Logs and crash dumps
+*.log
+hs_err_pid*
+replay_pid*
+
+# Local runtime and secrets
+run/
+.env
+.env.*
+*.key
+*.pem
+*.p12
+*.jks
+*.keystore
+
+# Local agent/planning artifacts
+.claude/
+.planning/
+.gsd/
