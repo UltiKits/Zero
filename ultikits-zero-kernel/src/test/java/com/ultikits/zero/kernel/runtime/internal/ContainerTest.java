@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.ultikits.zero.kernel.runtime.Autowired;
 import com.ultikits.zero.kernel.runtime.Component;
+import com.ultikits.zero.kernel.runtime.Diagnostics;
 import com.ultikits.zero.kernel.runtime.ErrorCode;
 import com.ultikits.zero.kernel.runtime.Name;
 import com.ultikits.zero.kernel.runtime.PostConstruct;

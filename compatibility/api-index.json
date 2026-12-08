@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "project": "UltiKits-Zero",
   "version": "0.1.0-SNAPSHOT",
-  "typeCount": 24,
+  "typeCount": 41,
   "maxTypes": 60,
   "types": [
     {
@@ -32,6 +32,26 @@
       "package": "com.ultikits.zero",
       "layer": "bootstrap",
       "slice": "entry",
+      "status": "experimental",
+      "since": "0.1.0"
+    },
+    {
+      "name": "com.ultikits.zero.game.command.CommandContext",
+      "simpleName": "CommandContext",
+      "kind": "class",
+      "package": "com.ultikits.zero.game.command",
+      "layer": "game",
+      "slice": "command",
+      "status": "experimental",
+      "since": "0.1.0"
+    },
+    {
+      "name": "com.ultikits.zero.game.command.SuggestionProvider",
+      "simpleName": "SuggestionProvider",
+      "kind": "interface",
+      "package": "com.ultikits.zero.game.command",
+      "layer": "game",
+      "slice": "command",
       "status": "experimental",
       "since": "0.1.0"
     },
@@ -66,6 +86,146 @@
       "since": "0.1.0"
     },
     {
+      "name": "com.ultikits.zero.kernel.command.ArgumentType",
+      "simpleName": "ArgumentType",
+      "kind": "interface",
+      "package": "com.ultikits.zero.kernel.command",
+      "layer": "kernel",
+      "slice": "command",
+      "status": "experimental",
+      "since": "0.1.0"
+    },
+    {
+      "name": "com.ultikits.zero.kernel.command.annotation.Arg",
+      "simpleName": "Arg",
+      "kind": "annotation",
+      "package": "com.ultikits.zero.kernel.command.annotation",
+      "layer": "kernel",
+      "slice": "command",
+      "status": "experimental",
+      "since": "0.1.0"
+    },
+    {
+      "name": "com.ultikits.zero.kernel.command.annotation.Async",
+      "simpleName": "Async",
+      "kind": "annotation",
+      "package": "com.ultikits.zero.kernel.command.annotation",
+      "layer": "kernel",
+      "slice": "command",
+      "status": "experimental",
+      "since": "0.1.0"
+    },
+    {
+      "name": "com.ultikits.zero.kernel.command.annotation.Command",
+      "simpleName": "Command",
+      "kind": "annotation",
+      "package": "com.ultikits.zero.kernel.command.annotation",
+      "layer": "kernel",
+      "slice": "command",
+      "status": "experimental",
+      "since": "0.1.0"
+    },
+    {
+      "name": "com.ultikits.zero.kernel.command.annotation.Cooldown",
+      "simpleName": "Cooldown",
+      "kind": "annotation",
+      "package": "com.ultikits.zero.kernel.command.annotation",
+      "layer": "kernel",
+      "slice": "command",
+      "status": "experimental",
+      "since": "0.1.0"
+    },
+    {
+      "name": "com.ultikits.zero.kernel.command.annotation.Sender",
+      "simpleName": "Sender",
+      "kind": "annotation",
+      "package": "com.ultikits.zero.kernel.command.annotation",
+      "layer": "kernel",
+      "slice": "command",
+      "status": "experimental",
+      "since": "0.1.0"
+    },
+    {
+      "name": "com.ultikits.zero.kernel.command.annotation.Subcommand",
+      "simpleName": "Subcommand",
+      "kind": "annotation",
+      "package": "com.ultikits.zero.kernel.command.annotation",
+      "layer": "kernel",
+      "slice": "command",
+      "status": "experimental",
+      "since": "0.1.0"
+    },
+    {
+      "name": "com.ultikits.zero.kernel.config.ConfigFile",
+      "simpleName": "ConfigFile",
+      "kind": "annotation",
+      "package": "com.ultikits.zero.kernel.config",
+      "layer": "kernel",
+      "slice": "config",
+      "status": "experimental",
+      "since": "0.1.0"
+    },
+    {
+      "name": "com.ultikits.zero.kernel.config.ConfigModel",
+      "simpleName": "ConfigModel",
+      "kind": "class",
+      "package": "com.ultikits.zero.kernel.config",
+      "layer": "kernel",
+      "slice": "config",
+      "status": "experimental",
+      "since": "0.1.0"
+    },
+    {
+      "name": "com.ultikits.zero.kernel.config.Entry",
+      "simpleName": "Entry",
+      "kind": "annotation",
+      "package": "com.ultikits.zero.kernel.config",
+      "layer": "kernel",
+      "slice": "config",
+      "status": "experimental",
+      "since": "0.1.0"
+    },
+    {
+      "name": "com.ultikits.zero.kernel.config.NotEmpty",
+      "simpleName": "NotEmpty",
+      "kind": "annotation",
+      "package": "com.ultikits.zero.kernel.config",
+      "layer": "kernel",
+      "slice": "config",
+      "status": "experimental",
+      "since": "0.1.0"
+    },
+    {
+      "name": "com.ultikits.zero.kernel.config.Pattern",
+      "simpleName": "Pattern",
+      "kind": "annotation",
+      "package": "com.ultikits.zero.kernel.config",
+      "layer": "kernel",
+      "slice": "config",
+      "status": "experimental",
+      "since": "0.1.0"
+    },
+    {
+      "name": "com.ultikits.zero.kernel.config.Range",
+      "simpleName": "Range",
+      "kind": "annotation",
+      "package": "com.ultikits.zero.kernel.config",
+      "layer": "kernel",
+      "slice": "config",
+      "status": "experimental",
+      "since": "0.1.0"
+    },
+    {
+      "name": "com.ultikits.zero.kernel.config.Size",
+      "simpleName": "Size",
+      "kind": "annotation",
+      "package": "com.ultikits.zero.kernel.config",
+      "layer": "kernel",
+      "slice": "config",
+      "status": "experimental",
+      "since": "0.1.0"
+    },
+    {
       "name": "com.ultikits.zero.kernel.runtime.Autowired",
       "simpleName": "Autowired",
       "kind": "annotation",
@@ -89,6 +249,16 @@
       "name": "com.ultikits.zero.kernel.runtime.Diagnostic",
       "simpleName": "Diagnostic",
       "kind": "record",
+      "package": "com.ultikits.zero.kernel.runtime",
+      "layer": "kernel",
+      "slice": "runtime",
+      "status": "experimental",
+      "since": "0.1.0"
+    },
+    {
+      "name": "com.ultikits.zero.kernel.runtime.Diagnostics",
+      "simpleName": "Diagnostics",
+      "kind": "class",
       "package": "com.ultikits.zero.kernel.runtime",
       "layer": "kernel",
       "slice": "runtime",

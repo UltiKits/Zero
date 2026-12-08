@@ -1,24 +1,31 @@
 package com.ultikits.zero.bootstrap.internal;
 
 import com.ultikits.zero.Zero;
+import com.ultikits.zero.game.command.SuggestionProvider;
 import com.ultikits.zero.game.runtime.Scheduler;
 import com.ultikits.zero.game.text.Messages;
+import com.ultikits.zero.kernel.command.ArgumentType;
+import com.ultikits.zero.kernel.config.ConfigModel;
+import com.ultikits.zero.kernel.runtime.Diagnostics;
 import com.ultikits.zero.kernel.runtime.ErrorCode;
 import com.ultikits.zero.kernel.runtime.ZeroException;
 import com.ultikits.zero.kernel.runtime.internal.ComponentScanner;
 import com.ultikits.zero.kernel.runtime.internal.Container;
-import com.ultikits.zero.kernel.runtime.internal.Diagnostics;
 import com.ultikits.zero.kernel.runtime.internal.RegistrationLedger;
 import com.ultikits.zero.kernel.runtime.internal.ScheduledTasks;
 import com.ultikits.zero.kernel.runtime.spi.RuntimeBackend;
 import com.ultikits.zero.kernel.text.spi.TextBackend;
+import com.ultikits.zero.platform.paper.command.internal.PaperCommandInstaller;
+import com.ultikits.zero.platform.paper.config.internal.YamlConfigBinder;
 import com.ultikits.zero.platform.paper.runtime.internal.PaperRuntimeBackend;
 import com.ultikits.zero.platform.paper.runtime.internal.PaperScheduler;
 import com.ultikits.zero.platform.paper.text.internal.PaperTextBackend;
 import java.net.URISyntaxException;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Objects;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -37,6 +44,8 @@ public final class ZeroRuntime {
     private final List<String> scanPrefixes;
     private final String messagesDirectory;
     private final Locale localeFallback;
+    private final Map<Class<?>, ArgumentType<?>> argumentTypes;
+    private final Map<String, SuggestionProvider> suggestions;
     private final RuntimeBackend backend;
     private final Diagnostics diagnostics = new Diagnostics();
     private final RegistrationLedger ledger = new RegistrationLedger();
@@ -52,11 +61,15 @@ public final class ZeroRuntime {
             JavaPlugin plugin,
             List<String> scanPrefixes,
             String messagesDirectory,
-            Locale localeFallback) {
+            Locale localeFallback,
+            Map<Class<?>, ArgumentType<?>> argumentTypes,
+            Map<String, SuggestionProvider> suggestions) {
         this.plugin = Objects.requireNonNull(plugin, "plugin");
         this.scanPrefixes = List.copyOf(scanPrefixes);
         this.messagesDirectory = Objects.requireNonNull(messagesDirectory, "messagesDirectory");
         this.localeFallback = Objects.requireNonNull(localeFallback, "localeFallback");
+        this.argumentTypes = Map.copyOf(argumentTypes);
+        this.suggestions = Map.copyOf(suggestions);
         this.backend = new PaperRuntimeBackend(plugin);
         this.scheduler = new PaperScheduler(backend);
     }
@@ -69,16 +82,34 @@ public final class ZeroRuntime {
         long started = System.nanoTime();
         int scanned = 0;
         int components = 0;
+        int configs = 0;
+        int commands = 0;
+        int routes = 0;
         int listeners = 0;
         int scheduled = 0;
         try {
             List<String> classNames = scanner.classNames(pluginLocation(), scanPrefixes);
             scanned = classNames.size();
+            ClassLoader classLoader = plugin.getClass().getClassLoader();
             List<Class<?>> componentClasses =
-                    scanner.loadComponents(
-                            classNames, plugin.getClass().getClassLoader(), diagnostics);
+                    scanner.loadComponents(classNames, classLoader, diagnostics);
+            List<Class<?>> commandClasses =
+                    scanner.loadCommands(classNames, classLoader, diagnostics);
+            List<Class<?>> configClasses =
+                    scanner.loadConfigs(classNames, classLoader, diagnostics);
+            diagnostics.throwIfAny();
+            for (Class<?> configClass : configClasses) {
+                if (componentClasses.contains(configClass)) {
+                    diagnostics.add(
+                            ErrorCode.CONTAINER_INVALID_COMPONENT,
+                            configClass.getName(),
+                            "a class cannot be both @Component and @ConfigFile");
+                }
+            }
             diagnostics.throwIfAny();
             components = componentClasses.size();
+            configs = configClasses.size();
+            commands = commandClasses.size();
 
             container = new Container(componentClasses, diagnostics);
             PaperTextBackend textBackend = new PaperTextBackend(plugin.getLogger());
@@ -87,7 +118,9 @@ public final class ZeroRuntime {
             messages.reload();
 
             registerExternals(zero, textBackend);
+            bindConfigs(configClasses);
             container.instantiateComponents();
+            routes = installCommands(commandClasses);
             listeners = registerListeners();
             scheduled =
                     ScheduledTasks.register(
@@ -105,6 +138,12 @@ public final class ZeroRuntime {
                                     + " ms: "
                                     + components
                                     + " components, "
+                                    + configs
+                                    + " configs, "
+                                    + commands
+                                    + " commands ("
+                                    + routes
+                                    + " routes), "
                                     + listeners
                                     + " listeners, "
                                     + scheduled
@@ -180,6 +219,33 @@ public final class ZeroRuntime {
                     "Cannot locate the plugin JAR for " + plugin.getName(),
                     failure);
         }
+    }
+
+    private void bindConfigs(List<Class<?>> configClasses) {
+        if (configClasses.isEmpty()) {
+            return;
+        }
+        YamlConfigBinder binder = new YamlConfigBinder(plugin);
+        for (Class<?> configClass : configClasses) {
+            ConfigModel model = (ConfigModel) container.create(configClass);
+            binder.bind(model, configClass);
+            container.registerSingleton(configClass, model);
+        }
+    }
+
+    private int installCommands(List<Class<?>> commandClasses) {
+        if (commandClasses.isEmpty()) {
+            return 0;
+        }
+        List<Object> commandInstances = new ArrayList<>();
+        for (Class<?> commandClass : commandClasses) {
+            commandInstances.add(container.create(commandClass));
+        }
+        PaperCommandInstaller installer =
+                new PaperCommandInstaller(plugin, scheduler, argumentTypes, suggestions);
+        int routes = installer.install(commandInstances);
+        ledger.add("commands", installer::uninstallAll);
+        return routes;
     }
 
     private void registerExternals(Zero zero, TextBackend textBackend) {

@@ -14,10 +14,13 @@ public final class DemoComponent {
     public static final AtomicInteger INITIALISED = new AtomicInteger();
     public static final AtomicInteger DESTROYED = new AtomicInteger();
 
+    public static volatile DemoConfig CONFIG;
+
     private final Messages messages;
     private final Zero zero;
 
-    public DemoComponent(Messages messages, Zero zero) {
+    public DemoComponent(DemoConfig config, Messages messages, Zero zero) {
+        CONFIG = config;
         this.messages = messages;
         this.zero = zero;
         CONSTRUCTED.incrementAndGet();

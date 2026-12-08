@@ -3,6 +3,7 @@ package com.ultikits.zero.kernel.runtime.internal;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.ultikits.zero.kernel.runtime.Component;
+import com.ultikits.zero.kernel.runtime.Diagnostics;
 import com.ultikits.zero.kernel.runtime.ErrorCode;
 import java.io.IOException;
 import java.io.OutputStream;

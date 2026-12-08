@@ -1,11 +1,15 @@
 package com.ultikits.zero;
 
 import com.ultikits.zero.bootstrap.internal.ZeroRuntime;
+import com.ultikits.zero.game.command.SuggestionProvider;
+import com.ultikits.zero.kernel.command.ArgumentType;
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Objects;
 import java.util.regex.Pattern;
 import org.bukkit.plugin.java.JavaPlugin;
@@ -25,8 +29,12 @@ public final class ZeroBuilder {
     private static final Pattern PACKAGE_PREFIX =
             Pattern.compile("[a-zA-Z_$][\\w$]*(\\.[a-zA-Z_$][\\w$]*)*");
 
+    private static final Pattern SUGGESTION_KEY = Pattern.compile("[a-z0-9_.-]+");
+
     private final JavaPlugin plugin;
     private final List<String> scanPrefixes = new ArrayList<>();
+    private final Map<Class<?>, ArgumentType<?>> argumentTypes = new LinkedHashMap<>();
+    private final Map<String, SuggestionProvider> suggestions = new LinkedHashMap<>();
     private String messagesDirectory = "messages";
     private Locale localeFallback = Locale.US;
     private boolean enabled;
@@ -84,6 +92,24 @@ public final class ZeroBuilder {
         return this;
     }
 
+    /** Registers a custom argument parser for a parameter type. */
+    public <T> ZeroBuilder argument(Class<T> type, ArgumentType<T> parser) {
+        argumentTypes.put(
+                Objects.requireNonNull(type, "type"), Objects.requireNonNull(parser, "parser"));
+        return this;
+    }
+
+    /** Registers a named suggestion provider used by {@code @Arg(suggest = "...")}. */
+    public ZeroBuilder suggestion(String key, SuggestionProvider provider) {
+        Objects.requireNonNull(key, "key");
+        Objects.requireNonNull(provider, "provider");
+        if (!SUGGESTION_KEY.matcher(key).matches()) {
+            throw new IllegalArgumentException("Invalid suggestion key: " + key);
+        }
+        suggestions.put(key, provider);
+        return this;
+    }
+
     /**
      * Discovers components, activates every slice and returns the running instance. Declaration
      * errors are aggregated into a {@link com.ultikits.zero.kernel.runtime.ZeroException}; on
@@ -99,7 +125,12 @@ public final class ZeroBuilder {
         enabled = true;
         ZeroRuntime runtime =
                 new ZeroRuntime(
-                        plugin, List.copyOf(scanPrefixes), messagesDirectory, localeFallback);
+                        plugin,
+                        List.copyOf(scanPrefixes),
+                        messagesDirectory,
+                        localeFallback,
+                        Map.copyOf(argumentTypes),
+                        Map.copyOf(suggestions));
         Zero zero = new Zero(runtime);
         runtime.enable(zero);
         return zero;

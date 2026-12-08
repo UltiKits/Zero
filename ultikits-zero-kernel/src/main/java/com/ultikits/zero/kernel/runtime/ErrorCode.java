@@ -23,6 +23,10 @@ public final class ErrorCode {
             new ErrorCode("ZERO-1103", "Argument cannot be parsed");
     public static final ErrorCode SENDER_MISMATCH =
             new ErrorCode("ZERO-1104", "Sender or target mismatch");
+    public static final ErrorCode PERMISSION_DENIED =
+            new ErrorCode("ZERO-1105", "Permission denied");
+    public static final ErrorCode COMMAND_EXECUTION_FAILED =
+            new ErrorCode("ZERO-1106", "Command execution failed");
     public static final ErrorCode LATE_COMMAND_REGISTRATION =
             new ErrorCode("ZERO-1201", "Command registered after activation");
 

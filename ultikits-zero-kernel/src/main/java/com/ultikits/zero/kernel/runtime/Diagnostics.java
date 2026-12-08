@@ -1,8 +1,5 @@
-package com.ultikits.zero.kernel.runtime.internal;
+package com.ultikits.zero.kernel.runtime;
 
-import com.ultikits.zero.kernel.runtime.Diagnostic;
-import com.ultikits.zero.kernel.runtime.ErrorCode;
-import com.ultikits.zero.kernel.runtime.ZeroException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -10,6 +7,11 @@ import java.util.Objects;
 /**
  * Collects declaration and activation problems so a start-up failure reports every problem at once
  * instead of stopping at the first one.
+ *
+ * <p>Thread affinity: {@link com.ultikits.zero.kernel.runtime.spi.Affinity#CALLER} during DISCOVER
+ * and VALIDATE; not shared across threads after validation.
+ *
+ * @since 0.1.0
  */
 public final class Diagnostics {
 

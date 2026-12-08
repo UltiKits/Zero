@@ -35,9 +35,11 @@ becomes `active` only when the slice that emits it lands with its trigger test.
 | `ZERO-1102` | planned | Non-public subcommand | A command method is not public | Make the method public | planned (M2) |
 | `ZERO-1103` | planned | Argument cannot be parsed | Input does not match the declared argument type | Correct the value or the usage | planned (M2) |
 | `ZERO-1104` | planned | Sender or target mismatch | Console runs a player-only command, or the target does not exist | Use the correct sender or target | planned (M2) |
+| `ZERO-1105` | active | Permission denied | The sender lacks the route permission or is not an operator | Grant the permission or use an allowed sender | ZeroIntegrationTest |
+| `ZERO-1106` | active | Command execution failed | A command method threw an exception | Inspect the logged cause and fix the method | ZeroIntegrationTest |
 | `ZERO-1201` | planned | Command registered after activation | A command is added after the activation window | Declare it before `enable()` and restart | planned (M2) |
 | `ZERO-2101` | planned | Duplicate configuration key | The same path exists as both a nested and a flat key | Keep one spelling and remove the other | planned (M2) |
-| `ZERO-2102` | planned | Configuration validation failed | A field violates a range, pattern, size or nullability constraint | Fix the value or the constraint | planned (M2) |
+| `ZERO-2102` | active | Configuration validation failed | A field violates a range, pattern, size or nullability constraint, or the file cannot be parsed | Fix the value or the constraint | ZeroIntegrationTest |
 | `ZERO-2103` | planned | Configuration file not writable | The file or directory denies writes | Fix permissions or the path | planned (M2) |
 | `ZERO-3101` | planned | Illegal table name | A table name is empty or contains characters outside `[a-z0-9_]` | Rename the table | planned (M3) |
 | `ZERO-3102` | planned | Data file is corrupt | JSON parsing fails at startup | Restore the renamed `.corrupt-*` file | planned (M3) |

@@ -8,9 +8,11 @@ import com.ultikits.zero.kernel.runtime.ErrorCode;
 import com.ultikits.zero.kernel.runtime.ZeroException;
 import com.ultikits.zero.kernel.text.Arg;
 import com.ultikits.zero.kernel.text.Text;
+import com.ultikits.zero.testfixtures.demo.DemoCommand;
 import com.ultikits.zero.testfixtures.demo.DemoComponent;
 import com.ultikits.zero.testfixtures.demo.DemoListener;
 import com.ultikits.zero.testfixtures.demo.DemoScheduled;
+import com.ultikits.zero.testfixtures.demo.Point;
 import com.ultikits.zero.testfixtures.demo.TestPlugin;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -18,6 +20,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
+import org.bukkit.command.Command;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.plugin.PluginDescriptionFile;
 import org.junit.jupiter.api.AfterEach;
@@ -49,6 +52,13 @@ class ZeroIntegrationTest {
         DemoComponent.DESTROYED.set(0);
         DemoListener.JOINS.set(0);
         DemoScheduled.RUNS.set(0);
+        DemoCommand.GREET.set(0);
+        DemoCommand.SECRET.set(0);
+        DemoCommand.WAIT.set(0);
+        DemoCommand.POINT.set(0);
+        DemoCommand.PLAYER_ONLY.set(0);
+        DemoCommand.ASYNC.set(0);
+        DemoCommand.FAIL.set(0);
     }
 
     @AfterEach
@@ -60,16 +70,51 @@ class ZeroIntegrationTest {
     }
 
     @Test
-    void activatesComponentsListenersTasksAndClosesCleanly() {
+    void activatesComponentsListenersTasksAndClosesCleanly() throws IOException {
         zero =
                 Zero.builder(plugin)
                         .scan("com.ultikits.zero.testfixtures.demo")
                         .messages("messages")
+                        .argument(
+                                Point.class,
+                                raw -> {
+                                    String[] parts = raw.split(",");
+                                    return new Point(
+                                            Integer.parseInt(parts[0]), Integer.parseInt(parts[1]));
+                                })
                         .enable();
 
         assertThat(zero.isRunning()).isTrue();
         assertThat(DemoComponent.CONSTRUCTED).hasValue(1);
         assertThat(DemoComponent.INITIALISED).hasValue(1);
+        assertThat(DemoComponent.CONFIG.enabled()).isTrue();
+        assertThat(DemoComponent.CONFIG.max()).isEqualTo(5);
+        assertThat(DemoComponent.CONFIG.greeting()).isEqualTo("Hello");
+        Path configFile = plugin.getDataFolder().toPath().resolve("config.yml");
+        assertThat(configFile).exists();
+        assertThat(Files.readString(configFile, StandardCharsets.UTF_8))
+                .contains("demo:")
+                .contains("enabled: true")
+                .contains("# Maximum demo count.");
+        Files.writeString(
+                configFile,
+                "demo:\n  enabled: false\n  max: 9\n  greeting: Hiya\n",
+                StandardCharsets.UTF_8);
+        DemoComponent.CONFIG.reload();
+        assertThat(DemoComponent.CONFIG.enabled()).isFalse();
+        assertThat(DemoComponent.CONFIG.max()).isEqualTo(9);
+        assertThat(DemoComponent.CONFIG.greeting()).isEqualTo("Hiya");
+        Files.writeString(
+                configFile,
+                "demo:\n  enabled: false\n  max: 99\n  greeting: Hiya\n",
+                StandardCharsets.UTF_8);
+        assertThatThrownBy(DemoComponent.CONFIG::reload)
+                .isInstanceOf(ZeroException.class)
+                .satisfies(
+                        exception ->
+                                assertThat(((ZeroException) exception).code())
+                                        .isEqualTo(ErrorCode.CONFIG_VALIDATION_FAILED));
+        assertThat(DemoComponent.CONFIG.max()).isEqualTo(9);
         assertThat(zero.messages().reload()).isEqualTo(1);
         assertThat(
                         PlainTextComponentSerializer.plainText()
@@ -83,6 +128,39 @@ class ZeroIntegrationTest {
                         PlainTextComponentSerializer.plainText()
                                 .serialize(zero.messages().render(Text.plain("<gold>literal"))))
                 .isEqualTo("<gold>literal");
+
+        Command demo = server.getCommandMap().getCommand("demo");
+        assertThat(demo).isNotNull();
+        assertThat(server.executeConsole("demo", "greet", "Alex").hasSucceeded()).isTrue();
+        assertThat(DemoCommand.GREET).hasValue(1);
+        assertThat(DemoCommand.lastPlayer).isEqualTo("Alex");
+        assertThat(DemoCommand.lastAmount).isEqualTo(1);
+        server.executeConsole("demo", "greet", "Alex", "3");
+        assertThat(DemoCommand.GREET).hasValue(2);
+        assertThat(DemoCommand.lastAmount).isEqualTo(3);
+        server.executeConsole("demo", "point", "3,4");
+        assertThat(DemoCommand.POINT).hasValue(1);
+        assertThat(DemoCommand.lastPointX).isEqualTo(3);
+        assertThat(DemoCommand.lastPointY).isEqualTo(4);
+        server.executeConsole("demo", "args", "true", "a", "b");
+        assertThat(DemoCommand.lastFlag).isTrue();
+        assertThat(DemoCommand.lastRest).isEqualTo(2);
+        assertThat(server.executeConsole("demo", "wait").hasSucceeded()).isTrue();
+        assertThat(server.executeConsole("demo", "wait").hasSucceeded()).isTrue();
+        assertThat(DemoCommand.WAIT).hasValue(1);
+        assertThat(server.executeConsole("demo").hasSucceeded()).isTrue();
+        server.executeConsole("demo", "fail");
+        assertThat(DemoCommand.FAIL).hasValue(1);
+
+        PlayerMock bob = server.addPlayer("Bob");
+        demo.execute(bob, "demo", new String[] {"secret"});
+        assertThat(DemoCommand.SECRET).hasValue(0);
+        demo.execute(bob, "demo", new String[] {"player-only"});
+        assertThat(DemoCommand.PLAYER_ONLY).hasValue(1);
+        server.executeConsole("demo", "player-only");
+        assertThat(DemoCommand.PLAYER_ONLY).hasValue(1);
+        assertThat(demo.tabComplete(bob, "demo", new String[] {"gre"})).contains("greet");
+        assertThat(demo.tabComplete(bob, "demo", new String[] {"args", "t"})).contains("true");
 
         PlayerMock player = server.addPlayer();
         DemoListener.JOINS.set(0);

@@ -1,6 +1,7 @@
 package com.ultikits.zero.kernel.runtime.internal;
 
 import com.ultikits.zero.kernel.runtime.Component;
+import com.ultikits.zero.kernel.runtime.Diagnostics;
 import com.ultikits.zero.kernel.runtime.ErrorCode;
 import com.ultikits.zero.kernel.runtime.Service;
 import com.ultikits.zero.kernel.runtime.ZeroException;
@@ -112,6 +113,72 @@ public final class ComponentScanner {
         }
     }
 
+    /** Loads classes annotated with {@code @Command} and validates their declaration shape. */
+    public List<Class<?>> loadCommands(
+            List<String> classNames, ClassLoader classLoader, Diagnostics diagnostics) {
+        Objects.requireNonNull(classNames, "classNames");
+        Objects.requireNonNull(classLoader, "classLoader");
+        Objects.requireNonNull(diagnostics, "diagnostics");
+        List<Class<?>> commands = new ArrayList<>();
+        for (String className : classNames) {
+            Class<?> type;
+            try {
+                type = Class.forName(className, false, classLoader);
+            } catch (ClassNotFoundException | LinkageError failure) {
+                diagnostics.add(
+                        ErrorCode.CONTAINER_INVALID_COMPONENT,
+                        className,
+                        "cannot load command class: " + failure);
+                continue;
+            }
+            if (!hasAnnotation(type, "Command")) {
+                continue;
+            }
+            if (validate(type, diagnostics, "command")) {
+                commands.add(type);
+            }
+        }
+        commands.sort(Comparator.comparing(Class::getName));
+        return List.copyOf(commands);
+    }
+
+    /** Loads classes annotated with {@code @ConfigFile} and validates the model shape. */
+    public List<Class<?>> loadConfigs(
+            List<String> classNames, ClassLoader classLoader, Diagnostics diagnostics) {
+        Objects.requireNonNull(classNames, "classNames");
+        Objects.requireNonNull(classLoader, "classLoader");
+        Objects.requireNonNull(diagnostics, "diagnostics");
+        List<Class<?>> configs = new ArrayList<>();
+        for (String className : classNames) {
+            Class<?> type;
+            try {
+                type = Class.forName(className, false, classLoader);
+            } catch (ClassNotFoundException | LinkageError failure) {
+                diagnostics.add(
+                        ErrorCode.CONTAINER_INVALID_COMPONENT,
+                        className,
+                        "cannot load configuration class: " + failure);
+                continue;
+            }
+            if (!hasAnnotation(type, "ConfigFile")) {
+                continue;
+            }
+            if (!validate(type, diagnostics, "configuration")) {
+                continue;
+            }
+            if (!extendsConfigModel(type)) {
+                diagnostics.add(
+                        ErrorCode.CONFIG_VALIDATION_FAILED,
+                        type.getName(),
+                        "a configuration class must extend ConfigModel");
+                continue;
+            }
+            configs.add(type);
+        }
+        configs.sort(Comparator.comparing(Class::getName));
+        return List.copyOf(configs);
+    }
+
     /** Loads candidate classes without initialising them and keeps the valid components. */
     public List<Class<?>> loadComponents(
             List<String> classNames, ClassLoader classLoader, Diagnostics diagnostics) {
@@ -133,7 +200,7 @@ public final class ComponentScanner {
             if (!isComponent(type)) {
                 continue;
             }
-            if (validate(type, diagnostics)) {
+            if (validate(type, diagnostics, "component")) {
                 components.add(type);
             }
         }
@@ -141,31 +208,53 @@ public final class ComponentScanner {
         return List.copyOf(components);
     }
 
+    /**
+     * Annotation names are checked without importing the command or configuration contract so the
+     * runtime slice does not depend on its consumers; the slices therefore stay acyclic.
+     */
+    private static boolean hasAnnotation(Class<?> type, String simpleName) {
+        for (java.lang.annotation.Annotation annotation : type.getAnnotations()) {
+            if (annotation.annotationType().getSimpleName().equals(simpleName)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean extendsConfigModel(Class<?> type) {
+        for (Class<?> current = type; current != null; current = current.getSuperclass()) {
+            if (current.getSimpleName().equals("ConfigModel")) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     private static boolean isComponent(Class<?> type) {
         return type.isAnnotationPresent(Component.class) || type.isAnnotationPresent(Service.class);
     }
 
-    private static boolean validate(Class<?> type, Diagnostics diagnostics) {
+    private static boolean validate(Class<?> type, Diagnostics diagnostics, String kind) {
         String location = type.getName();
         if (type.isInterface() || type.isAnnotation() || type.isEnum()) {
             diagnostics.add(
                     ErrorCode.CONTAINER_INVALID_COMPONENT,
                     location,
-                    "a component must be a concrete class");
+                    "a " + kind + " must be a concrete class");
             return false;
         }
         if (Modifier.isAbstract(type.getModifiers())) {
             diagnostics.add(
                     ErrorCode.CONTAINER_INVALID_COMPONENT,
                     location,
-                    "a component must not be abstract");
+                    "a " + kind + " must not be abstract");
             return false;
         }
         if (type.getEnclosingClass() != null) {
             diagnostics.add(
                     ErrorCode.CONTAINER_INVALID_COMPONENT,
                     location,
-                    "a component must be a top-level class");
+                    "a " + kind + " must be a top-level class");
             return false;
         }
         boolean hasAccessibleConstructor = false;
@@ -179,7 +268,7 @@ public final class ComponentScanner {
             diagnostics.add(
                     ErrorCode.CONTAINER_INVALID_COMPONENT,
                     location,
-                    "a component needs a public or package-visible constructor");
+                    "a " + kind + " needs a public or package-visible constructor");
             return false;
         }
         return true;
