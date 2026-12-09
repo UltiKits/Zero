@@ -115,15 +115,22 @@ jobs:
             echo "Missing release notes: $NOTES" >&2
             exit 1
           fi
-          gh release create "$TAG" \
-            dist/UltiKits-Zero-"${VERSION}".jar \
-            dist/UltiKits-Zero-"${VERSION}"-sources.jar \
-            dist/UltiKits-Zero-"${VERSION}"-javadoc.jar \
-            dist/UltiKits-Zero-"${VERSION}".pom \
-            dist/UltiKits-Zero-Paper-"${VERSION}".jar \
-            dist/UltiKits-Zero-Paper-"${VERSION}".pom \
-            dist/UltiKits-Zero-Folia-"${VERSION}".jar \
-            dist/UltiKits-Zero-Folia-"${VERSION}".pom \
-            dist/SHA256SUMS \
-            --title "UltiKits Zero $TAG" \
-            --notes-file "$NOTES"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            # Re-running the workflow after configuring Central credentials must not fail on the
+            # already-published GitHub release: refresh the notes and replace the assets instead.
+            gh release upload "$TAG" dist/* --clobber
+            gh release edit "$TAG" --title "UltiKits Zero $TAG" --notes-file "$NOTES"
+          else
+            gh release create "$TAG" \
+              dist/UltiKits-Zero-"${VERSION}".jar \
+              dist/UltiKits-Zero-"${VERSION}"-sources.jar \
+              dist/UltiKits-Zero-"${VERSION}"-javadoc.jar \
+              dist/UltiKits-Zero-"${VERSION}".pom \
+              dist/UltiKits-Zero-Paper-"${VERSION}".jar \
+              dist/UltiKits-Zero-Paper-"${VERSION}".pom \
+              dist/UltiKits-Zero-Folia-"${VERSION}".jar \
+              dist/UltiKits-Zero-Folia-"${VERSION}".pom \
+              dist/SHA256SUMS \
+              --title "UltiKits Zero $TAG" \
+              --notes-file "$NOTES"
+          fi
