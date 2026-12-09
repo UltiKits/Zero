@@ -6,14 +6,14 @@
 
     <groupId>com.example</groupId>
     <artifactId>zero-demo-libraries</artifactId>
-    <version>0.4.0</version>
+    <version>0.5.0</version>
     <packaging>jar</packaging>
     <name>Zero Demo (libraries mode)</name>
 
     <properties>
         <maven.compiler.release>25</maven.compiler.release>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-        <zero.version>0.4.0</zero.version>
+        <zero.version>0.5.0</zero.version>
     </properties>
 
     <repositories>

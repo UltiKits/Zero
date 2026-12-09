@@ -1,8 +1,8 @@
 package com.example.zerodemo;
 
 import com.ultikits.zero.Zero;
-import com.ultikits.zero.game.runtime.Ticks;
-import com.ultikits.zero.game.text.Messages;
+import com.ultikits.zero.api.runtime.Ticks;
+import com.ultikits.zero.api.text.Messages;
 import com.ultikits.zero.kernel.runtime.Component;
 import com.ultikits.zero.kernel.text.Arg;
 import org.bukkit.entity.Player;

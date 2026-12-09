@@ -1,13 +1,13 @@
 # Migrating an UltiTools module to UltiKits Zero
 
 This page supersedes the illustrative appendix B in the seed design. The seed remains the intent
-record; this page is the compiling, `0.4.0` API.
+record; this page is the compiling, `0.5.0` API.
 
 ## Before and after
 
-| UltiTools | Zero `0.4.0` |
+| UltiTools | Zero `0.5.0` |
 | --- | --- |
-| `UltiToolsPlugin` / `@UltiToolsModule` | a normal `JavaPlugin` plus `Zero.builder(this)` |
+| `UltiToolsPlugin` / `@UltiToolsModule` | a normal `JavaPlugin` plus `Zero.builder(this, platform)`. |
 | `UltiToolsAPI.connect(this)` | no connection; one `Zero` instance per plugin |
 | `@Service` / `@Component` / `@Autowired` | same names, `com.ultikits.zero.kernel.runtime` |
 | `@CmdExecutor` / `@CmdMapping` / `@CmdParam` | `@Command` / `@Subcommand` / `@Arg` |
@@ -26,7 +26,7 @@ record; this page is the compiling, `0.4.0` API.
 | `@ConfigConverterFor` | `builder.converter(MyType.class, new MyConverter())`; the converter applies to scalars and collection elements |
 | `ConfigEntity.save()` | `ConfigModel.save()`; validation runs first and comments/unknown keys survive |
 | `@PlayerCache` | same annotation for `Map<UUID, ?>`, `Set<UUID>` and `Map<?, UUID>`; memory-only, no `saveBeforeRemove` |
-| `UltiToolsAPI.reload(this)` / `ReloadReport` | `zero.reload()` returns `game.runtime.ReloadReport` |
+| `UltiToolsAPI.reload(this)` / `ReloadReport` | `zero.reload()` returns `api.runtime.ReloadReport` |
 | `ItemStackUtils.serialize/deserialize` | `Items.encode/encodeAll/decode/decodeAll` |
 | `Menu` click-type callbacks | `Button.of(icon, (player, ClickKind) -> ...)` |
 | `SlotUtils.toSlotIndex(row, col)` / declarative grid placement | `Menu.Builder.button(row, column, ...)` and `fillBorder(...)` |
@@ -46,7 +46,7 @@ record; this page is the compiling, `0.4.0` API.
 | `Messages#isDefined(MessageKey, Locale)` | `messages.has(key)` / `has(path)` (any loaded locale) |
 | `NotificationService#sendTitleNotification` / `sendSubTitleNotification` | `messages.sendTitle(audience, title, subtitle[, times], args...)`; the trailing arguments are `fadeIn`, `stay`, `fadeOut` `Duration`s |
 | `NotificationService#sendBossBarNotification` | not in the core; use `Audience#showBossBar` directly |
-| `LocaleResolver` | `game.text.LocaleResolver`, installed through `ZeroBuilder.localeResolver` |
+| `LocaleResolver` | `api.text.LocaleResolver`, installed through `ZeroBuilder.localeResolver` |
 | `@Scheduled` | same name; `periodKey`/`delayKey` resolve through `builder.scheduleTicks(key, zero -> ...)`, which receives the running instance |
 | `@EventListener` | `@Component` plus `Listener` |
 | `@CmdMapping(requireOp = true)` | `@Subcommand(requireOp = true)` |
@@ -58,6 +58,11 @@ record; this page is the compiling, `0.4.0` API.
 
 ```java
 public final class DemoPlugin extends ZeroPlugin {
+    @Override
+    protected Platform platform() {
+        return UniversalPlatform.create(this);   // or new PaperPlatform(this) / new FoliaPlatform(this)
+    }
+
     @Override
     protected void configure(ZeroBuilder builder) {
         builder.scan("com.example.demo");
@@ -134,7 +139,7 @@ public final class DemoService {
 - Module loading, UltiCloud, `/ul` and `/upm` are not part of Zero.
 - `@ConditionalOnConfig`, `@Bean`/`@Configuration`, `@ContextEntry`, `@AsyncCommand(timeout)`/
   `@RunAsync`, `@ExceptionCatch`, class-level `@CmdTarget` and AOP transactions are not in the
-  `0.4.0` core; method-level target policy is expressed by the sender parameter type. `@UsageLimit`,
+  `0.5.0` core; method-level target policy is expressed by the sender parameter type. `@UsageLimit`,
   config-bound `@Cooldown(key=...)` and config-bound `@Scheduled(periodKey=...)` are supported. See
   the non-goals in `COMPATIBILITY.md`.
 - `ConfigChangeListener` has no listener registry; override `ConfigModel.onReload()` instead. A

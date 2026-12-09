@@ -21,6 +21,8 @@ decision; reversing it requires a new ADR that supersedes the old one, not an ed
 | [0010](0010-api-budget-and-v02-surface.md) | The public-type budget is 100; `0.2.0` adds `ClickKind` and `LocaleResolver` and fills the designed API gaps | accepted |
 | [0011](0011-0.4.0-entry-surface-and-policy-additions.md) | `0.4.0` adds five public types and `Zero.reload()` to close deferred developer-experience gaps; the layers, slices, modules and allowlist stay unchanged | accepted |
 | [0012](0012-rule-inventory-and-package-map.md) | The rule budget is 26 and the current-state documents (rules, current tree) govern the shipped package and port inventory | accepted |
+| [0013](0013-ten-modules-three-artifacts.md) | Ten leaf modules under `distributions/`, three published artifacts, and the `game→api`/`platform.data→data`/`bukkit`/`paper`/`folia` package renames | accepted |
+| [0014](0014-platform-spi-and-explicit-injection.md) | The composition root depends on the `Platform` SPI only; `Zero.builder(plugin, platform)` and `ZeroPlugin.platform()` inject the implementation explicitly | accepted |
 
 ## Format
 

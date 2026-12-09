@@ -1,0 +1,104 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>com.ultikits</groupId>
+        <artifactId>UltiKits-Zero-Parent</artifactId>
+        <version>0.5.0</version>
+        <relativePath>../pom.xml</relativePath>
+    </parent>
+
+    <artifactId>bootstrap</artifactId>
+    <name>UltiKits Zero :: Bootstrap</name>
+    <description>Entry points and composition root; depends on abstractions only, never on an implementation module.</description>
+
+    <dependencies>
+        <dependency>
+            <groupId>com.ultikits</groupId>
+            <artifactId>kernel</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>com.ultikits</groupId>
+            <artifactId>api</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <!-- The entry contract references JavaPlugin; the server provides it. -->
+        <dependency>
+            <groupId>io.papermc.paper</groupId>
+            <artifactId>paper-api</artifactId>
+            <scope>provided</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.jetbrains</groupId>
+            <artifactId>annotations</artifactId>
+            <scope>provided</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.junit.jupiter</groupId>
+            <artifactId>junit-jupiter</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.assertj</groupId>
+            <artifactId>assertj-core</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.mockbukkit.mockbukkit</groupId>
+            <artifactId>mockbukkit-v26.3</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <!-- Integration tests for the composition root need a real platform wiring. This is a
+             test-scope edge only: the compile and runtime classpaths stay abstraction-only. -->
+        <dependency>
+            <groupId>com.ultikits</groupId>
+            <artifactId>paper</artifactId>
+            <version>${project.version}</version>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-enforcer-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <id>ban-implementation-dependencies</id>
+                        <phase>validate</phase>
+                        <goals>
+                            <goal>enforce</goal>
+                        </goals>
+                        <configuration>
+                            <rules>
+                                <bannedDependencies>
+                                    <!-- Direct dependencies: the composition root must not compile
+                                         against a platform or data implementation. The paper
+                                         edge exists in test scope only for the integration tests,
+                                         so it is covered by the POM policy and ARCH-Z22 instead of
+                                         this coordinate-only rule. -->
+                                    <searchTransitive>false</searchTransitive>
+                                    <excludes>
+                                        <exclude>com.ultikits:data</exclude>
+                                        <exclude>com.ultikits:bukkit</exclude>
+                                        <exclude>com.ultikits:folia</exclude>
+                                        <exclude>com.ultikits:distributions</exclude>
+                                        <exclude>com.ultikits:UltiKits-Zero</exclude>
+                                        <exclude>com.ultikits:UltiKits-Zero-Paper</exclude>
+                                        <exclude>com.ultikits:UltiKits-Zero-Folia</exclude>
+                                    </excludes>
+                                </bannedDependencies>
+                            </rules>
+                            <fail>true</fail>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+        </plugins>
+    </build>
+</project>

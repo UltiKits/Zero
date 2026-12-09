@@ -28,7 +28,7 @@ export JAVA_HOME=/path/to/jdk-25
 ./mvnw -B -ntp test            # fast gate
 ./mvnw spotless:apply          # apply the canonical Java format
 ./mvnw -B -ntp clean verify    # everything the CI runs
-./mvnw -B -ntp -pl ultikits-zero-kernel test   # kernel lane, no Paper on the classpath
+./mvnw -B -ntp -pl kernel test   # kernel lane, no Paper on the classpath
 ```
 
 Do not bypass a failing gate. If a rule is wrong, change the rule through the ADR process in the

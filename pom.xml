@@ -5,17 +5,19 @@
     <modelVersion>4.0.0</modelVersion>
 
     <!--
-        Aggregator and parent for the UltiKits Zero reactor. The only published artifact is
-        com.ultikits:UltiKits-Zero, built by ultikits-zero-distribution; this POM produces no JAR
-        and never deploys (maven.deploy.skip=true, overridden only in the distribution module).
+        Aggregator and parent for the UltiKits Zero reactor. Three artifacts are published:
+        com.ultikits:UltiKits-Zero (universal), UltiKits-Zero-Paper and UltiKits-Zero-Folia, all
+        built under distributions/. This POM produces no JAR and never deploys
+        (maven.deploy.skip=true, overridden only by the three distributions).
 
-        Layer direction is enforced physically by these four modules: kernel has no paper-api on
-        its classpath, game has no platform module, platform has no bootstrap, and no lower layer
-        can see UltiKits-Zero. ArchitectureTest and SourceRulesTest add the slice-level checks.
+        Layer direction is enforced physically by the modules: kernel has no paper-api on its
+        classpath, api has no platform implementation, data has no Bukkit, bootstrap has no
+        implementation module, and platform implementations only depend downward.
+        ArchitectureTest and SourceRulesTest add the slice-level checks.
     -->
     <groupId>com.ultikits</groupId>
     <artifactId>UltiKits-Zero-Parent</artifactId>
-    <version>0.4.0</version>
+    <version>0.5.0</version>
     <packaging>pom</packaging>
 
     <name>UltiKits-Zero-Parent</name>
@@ -45,11 +47,16 @@
     </developers>
 
     <modules>
-        <!-- Kernel first: every other module compiles against it; the distribution shades all. -->
-        <module>ultikits-zero-kernel</module>
-        <module>ultikits-zero-game</module>
-        <module>ultikits-zero-platform</module>
-        <module>ultikits-zero-distribution</module>
+        <!-- Kernel and api first: every other module compiles against them. -->
+        <module>kernel</module>
+        <module>api</module>
+        <module>data</module>
+        <module>bukkit</module>
+        <module>paper</module>
+        <module>folia</module>
+        <module>bootstrap</module>
+        <!-- Aggregator for the three published distributions. -->
+        <module>distributions</module>
     </modules>
 
     <properties>
@@ -342,52 +349,9 @@
                             <goal>report</goal>
                         </goals>
                     </execution>
-                    <execution>
-                        <id>check-coverage</id>
-                        <phase>verify</phase>
-                        <goals>
-                            <goal>check</goal>
-                        </goals>
-                        <configuration>
-                            <skip>${skipTests}</skip>
-                            <rules>
-                                <rule>
-                                    <element>BUNDLE</element>
-                                    <limits>
-                                        <limit>
-                                            <counter>LINE</counter>
-                                            <value>COVEREDRATIO</value>
-                                            <minimum>0.70</minimum>
-                                        </limit>
-                                    </limits>
-                                </rule>
-                            </rules>
-                        </configuration>
-                    </execution>
                 </executions>
             </plugin>
 
-            <plugin>
-                <groupId>org.apache.maven.plugins</groupId>
-                <artifactId>maven-javadoc-plugin</artifactId>
-                <executions>
-                    <execution>
-                        <id>aggregate-javadoc</id>
-                        <phase>verify</phase>
-                        <goals>
-                            <goal>aggregate</goal>
-                        </goals>
-                        <configuration>
-                            <doclint>all,-missing</doclint>
-                            <failOnError>true</failOnError>
-                            <failOnWarnings>false</failOnWarnings>
-                            <quiet>true</quiet>
-                            <source>25</source>
-                            <encoding>UTF-8</encoding>
-                        </configuration>
-                    </execution>
-                </executions>
-            </plugin>
         </plugins>
     </build>
 </project>

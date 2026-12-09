@@ -1,6 +1,6 @@
 # Slice owners and review routing
 
-Status: active. Baseline: `0.4.0`. Owner: maintainer. Review: quarterly and on any owner change.
+Status: active. Baseline: `0.5.0`. Owner: maintainer. Review: quarterly and on any owner change.
 
 A slice is a unit of **change ownership**, not a module. One slice may have code in several layers,
 and every slice keeps its contract packages separate from its `.internal` packages.
@@ -19,7 +19,7 @@ individual replaces a role by changing this table in a pull request; an owner po
 | `item` | item owner | `ItemSpec`, persistent markers, data components, encode/decode | Item identity, marker stability, quantity/meta rules |
 | `data` | data owner | Entities, queries, JSON store, transactions, concurrency | Schema semantics, atomicity, capacity limits, flush |
 | `ui` | ui owner | Menus, dialogs, sessions, click policy | Click cancellation, session close, player-quit cleanup |
-| `entry` | maintainer / architecture owner | Entry points, composition root, module topology, published artifact | Public entry signatures, module graph, flattened POM, release gate |
+| `entry` | maintainer / architecture owner | Entry points, `Platform` SPI, composition root, module topology, platform entries, published artifacts | Public entry/`Platform` signatures, module graph, flattened POMs, artifact isolation, release gate |
 
 ## Review routing
 

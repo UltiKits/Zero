@@ -93,8 +93,12 @@ jobs:
         run: |
           VERSION="${{ steps.version.outputs.version }}"
           mkdir -p dist
-          cp ultikits-zero-distribution/target/UltiKits-Zero-*.jar dist/
-          cp ultikits-zero-distribution/.flattened-pom.xml "dist/UltiKits-Zero-${VERSION}.pom"
+          cp distributions/distribution-universal/target/UltiKits-Zero-*.jar dist/
+          cp distributions/distribution-universal/.flattened-pom.xml "dist/UltiKits-Zero-${VERSION}.pom"
+          cp distributions/distribution-paper/target/UltiKits-Zero-Paper-"${VERSION}".jar dist/
+          cp distributions/distribution-paper/.flattened-pom.xml "dist/UltiKits-Zero-Paper-${VERSION}.pom"
+          cp distributions/distribution-folia/target/UltiKits-Zero-Folia-"${VERSION}".jar dist/
+          cp distributions/distribution-folia/.flattened-pom.xml "dist/UltiKits-Zero-Folia-${VERSION}.pom"
           (cd dist && sha256sum ./*.jar ./*.pom > SHA256SUMS)
 
       - name: Create the release
@@ -116,6 +120,10 @@ jobs:
             dist/UltiKits-Zero-"${VERSION}"-sources.jar \
             dist/UltiKits-Zero-"${VERSION}"-javadoc.jar \
             dist/UltiKits-Zero-"${VERSION}".pom \
+            dist/UltiKits-Zero-Paper-"${VERSION}".jar \
+            dist/UltiKits-Zero-Paper-"${VERSION}".pom \
+            dist/UltiKits-Zero-Folia-"${VERSION}".jar \
+            dist/UltiKits-Zero-Folia-"${VERSION}".pom \
             dist/SHA256SUMS \
             --title "UltiKits Zero $TAG" \
             --notes-file "$NOTES"

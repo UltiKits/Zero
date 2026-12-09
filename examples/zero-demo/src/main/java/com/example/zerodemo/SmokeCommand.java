@@ -1,7 +1,7 @@
 package com.example.zerodemo;
 
 import com.ultikits.zero.Zero;
-import com.ultikits.zero.game.item.Items;
+import com.ultikits.zero.api.item.Items;
 import com.ultikits.zero.kernel.command.annotation.Command;
 import com.ultikits.zero.kernel.command.annotation.Sender;
 import com.ultikits.zero.kernel.command.annotation.Subcommand;

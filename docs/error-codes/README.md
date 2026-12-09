@@ -1,6 +1,6 @@
 # Error codes
 
-Status: active. Baseline: `0.4.0` (M8). Owner: diagnostics owner. Review: every new code and
+Status: active. Baseline: `0.5.0` (M8). Owner: diagnostics owner. Review: every new code and
 every release.
 
 Every diagnostic carries a stable `ZERO-NNNN` code. Declaration errors are aggregated and reported
@@ -34,10 +34,10 @@ documented but not yet emitted.
 | `ZERO-1101` | active | Duplicate command route | Two subcommands compile to the same path | Rename or remove one route | CommandCompilerTest |
 | `ZERO-1102` | active | Non-public subcommand | A command method is not public | Make the method public | CommandCompilerTest |
 | `ZERO-1103` | active | Argument cannot be parsed | Input does not match the declared argument type | Correct the value or the usage | CommandCompilerTest |
-| `ZERO-1104` | active | Sender or target mismatch | Console runs a player-only command, or the target does not exist | Use the correct sender or target | ZeroIntegrationTest, PaperCommandInstallerTest |
+| `ZERO-1104` | active | Sender or target mismatch | Console runs a player-only command, or the target does not exist | Use the correct sender or target | ZeroIntegrationTest, BukkitCommandInstallerTest |
 | `ZERO-1105` | active | Permission denied | The sender lacks the route permission or is not an operator | Grant the permission or use an allowed sender | ZeroIntegrationTest |
-| `ZERO-1106` | active | Command execution failed | A command method threw an exception | Inspect the logged cause and fix the method | ZeroIntegrationTest, PaperCommandInstallerTest |
-| `ZERO-1201` | active | Command registered after activation | A command is added after the activation window | Declare it before `enable()` and restart | PaperCommandInstallerTest |
+| `ZERO-1106` | active | Command execution failed | A command method threw an exception | Inspect the logged cause and fix the method | ZeroIntegrationTest, BukkitCommandInstallerTest |
+| `ZERO-1201` | active | Command registered after activation | A command is added after the activation window | Declare it before `enable()` and restart | BukkitCommandInstallerTest |
 | `ZERO-2101` | active | Duplicate configuration key | The same path exists as both a nested and a flat key | Keep one spelling and remove the other | YamlConfigBinderTest |
 | `ZERO-2102` | active | Configuration validation failed | A field violates a range, pattern, size or nullability constraint, or the file cannot be parsed | Fix the value or the constraint | YamlConfigBinderTest, ZeroIntegrationTest |
 | `ZERO-2103` | active | Configuration file not writable | The file or directory denies writes, including a failed `ConfigModel.save()` | Fix permissions or the path | YamlConfigBinderTest |
@@ -53,5 +53,5 @@ documented but not yet emitted.
 | `ZERO-4104` | active | Invalid player cache field | A `@PlayerCache` field is not `Map<UUID, ?>`, `Set<UUID>` or `Map<?, UUID>`, is null, is static, is also `@Autowired`, or cannot be purged | Declare an initialized mutable collection with a UUID key, element or value | PlayerCacheRegistryTest |
 | `ZERO-5001` | active | Lifecycle operation called off the main thread | `close()` or `reload()` runs outside the global thread | Call it from `onDisable` or the server thread | ZeroReloadAndCacheTest |
 | `ZERO-5002` | active | Service used after close | A container, scheduler, UI or data call runs after `close()` | Keep a live instance or re-create it | ContainerTest |
-| `ZERO-5003` | planned | Unsupported Paper version | The server is outside the supported baseline | Run Paper 26.3 with Java 25 | planned (version probe) |
-| `ZERO-5004` | active | Message catalog missing or invalid | A configured catalog directory or file cannot be loaded | Add the catalog or fix the path | PaperTextBackendTest |
+| `ZERO-5003` | planned | Unsupported Paper version | The server is outside the supported baseline | Run Paper 26.3 or a Folia build exposing the same Paper API, with Java 25 | planned (version probe) |
+| `ZERO-5004` | active | Message catalog missing or invalid | A configured catalog directory or file cannot be loaded | Add the catalog or fix the path | AdventureTextBackendTest |

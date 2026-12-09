@@ -1,9 +1,9 @@
 package com.example.zerodemo;
 
 import com.ultikits.zero.Zero;
-import com.ultikits.zero.game.item.Items;
-import com.ultikits.zero.game.text.Messages;
-import com.ultikits.zero.game.ui.Menu;
+import com.ultikits.zero.api.item.Items;
+import com.ultikits.zero.api.text.Messages;
+import com.ultikits.zero.api.ui.Menu;
 import com.ultikits.zero.kernel.command.annotation.Arg;
 import com.ultikits.zero.kernel.command.annotation.Command;
 import com.ultikits.zero.kernel.command.annotation.Sender;

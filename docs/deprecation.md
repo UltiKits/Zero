@@ -1,6 +1,6 @@
 # Deprecation and migration ledger
 
-Status: active. Baseline: `0.4.0`.
+Status: active. Baseline: `0.5.0`.
 
 `0.x` releases are experimental, but a public type is still never removed without a changelog entry
 and a replacement. From 1.0, removal requires `@Deprecated(forRemoval = true)`, a replacement API, a
@@ -56,6 +56,21 @@ existing consumers:
 | `Menu.Builder` | slot-index buttons only | `button(row, column, ...)`, `fillBorder(...)` and `Form.Builder.text(..., initial)` are additive |
 
 No public type or method was removed in `0.4.0`.
+
+## 0.5.0 breaking changes
+
+| Item | Old | New | Migration |
+| --- | --- | --- | --- |
+| `game` package | `com.ultikits.zero.game.*` | `com.ultikits.zero.api.*` | change the import; the type names are unchanged |
+| Data implementation | `com.ultikits.zero.platform.data.*` | `com.ultikits.zero.data.*` | implementation only; consumers use `Zero.data`/`dataStore` |
+| Entry | `Zero.builder(JavaPlugin)` | `Zero.builder(JavaPlugin, Platform)` | construct a platform entry and pass it |
+| `ZeroPlugin` | only `configure(...)` was required | `platform()` is abstract too | return `UniversalPlatform.create(this)`, `new PaperPlatform(this)` or `new FoliaPlatform(this)` |
+| Artifacts | one `UltiKits-Zero` coordinate | `UltiKits-Zero`, `UltiKits-Zero-Paper`, `UltiKits-Zero-Folia` | pick the artifact matching the server family |
+| Module directories | `ultikits-zero-kernel`/`-game`/`-platform` | `kernel`/`api`/`data`/`bukkit`/`paper`/`folia` | build scripts and IDE modules only |
+| UI port | `UiBackend` had no shutdown | `UiBackend.shutdown()` is a default method | existing implementations compile unchanged |
+
+No public type was removed in `0.5.0`; `Zero.builder(JavaPlugin)` was replaced by the two-argument
+overload and the adapter classes were renamed, but those adapter classes were never public API.
 
 ## Planned for 1.0
 

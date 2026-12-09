@@ -1,6 +1,6 @@
 # Compatibility policy
 
-Status: pre-1.0. Baseline: `0.4.0` (M8 API and developer-experience gap closure). Owner: release owner. Review: every release.
+Status: pre-1.0. Baseline: `0.5.0` (multi-platform architecture release). Owner: release owner. Review: every release.
 
 This file is the single source of truth for **what is promised**. The design document explains why;
 this page states the contract and the non-goals.
@@ -9,25 +9,29 @@ this page states the contract and the non-goals.
 
 | Item | Supported | Checked by |
 | --- | --- | --- |
-| Server | Paper `26.3.build.258-stable` | build dependency; MockBukkit activation IT |
+| Server | Paper `26.3.build.258-stable`; Folia builds that expose the same Paper API (including `io.papermc.paper.threadedregions.scheduler`) | build dependency; MockBukkit activation IT; Folia runtime lane |
 | Java | 25 | Enforcer `[25,26)` |
-| Text | Adventure `5.2.0` (provided by Paper) | dependency policy |
+| Text | Adventure `5.2.0` (provided by Paper/Folia) | dependency policy |
 | Minecraft API version | `1.21` (declared by consumer plugins) | sample `plugin.yml` |
+| Artifacts | `UltiKits-Zero` (universal), `UltiKits-Zero-Paper`, `UltiKits-Zero-Folia` | `PublishArtifactIT`, distribution isolation ITs |
 
-Only the single baseline above is promised. Supporting multiple Paper or Java versions requires a
-test matrix and a separate decision; adding a version range without a matrix is explicitly banned.
+Only the single Paper API baseline above is promised for both server families. Supporting another
+Paper API version or another server family requires a test matrix and a separate decision; adding a
+version range without a matrix is explicitly banned. Folia is supported through the same Paper API
+classes, not through a separate Folia release train.
 
 ## 2. Status of the public API
 
-`0.4.0` exposes an **experimental** public surface: 66 top-level types covering `Zero`/`ZeroBuilder`/
-`ZeroPlugin`, commands, configuration, messages, items, data and UI, listed in
-`compatibility/api-index.json`, which is also the single source for each type's API status. The data contracts moved to `com.ultikits.zero.kernel.data` and
-`Entity` is now generic (`Entity<String>` or `Entity<Long>`); this is a `0.2.0` breaking change.
-`0.2.0` also adds `LocaleResolver` and `ClickKind`, item stack codecs, query operators and typed
-dialog inputs. `0.4.0` adds `UsageLimit`, `ConfigConverter`, `PlayerCache`, `ReloadReport` and
-`PagedMenu` and fills the deferred command, configuration, data, UI and runtime behaviours in
-§2.1–§2.4. ADR-0010 raises the budget to 100 types; the index is the source of truth and exceeding
-100 types fails the build.
+`0.5.0` exposes an **experimental** public surface: top-level types covering `Zero`/`ZeroBuilder`/
+`ZeroPlugin`, commands, configuration, messages, items, data and UI, plus the three platform entry
+classes, listed in `compatibility/api-index.json`, which is also the single source for each type's
+API status. The data contracts moved to `com.ultikits.zero.kernel.data` and `Entity` is generic
+(`Entity<String>` or `Entity<Long>`); that was a `0.2.0` breaking change. `0.2.0` also added
+`LocaleResolver` and `ClickKind`, item stack codecs, query operators and typed dialog inputs.
+`0.4.0` added `UsageLimit`, `ConfigConverter`, `PlayerCache`, `ReloadReport` and `PagedMenu`;
+`0.5.0` adds `Platform`, `CommandInstaller`, `ConfigBinder`, `PaperPlatform`, `FoliaPlatform` and
+`UniversalPlatform`. ADR-0010 raises the budget to 100 types; the index is the source of truth and
+exceeding 100 types fails the build.
 Semver is not promised before 1.0: names may change in a minor release, but a public type is never
 removed without a deprecation note and a changelog entry.
 
@@ -145,7 +149,15 @@ removed without a deprecation note and a changelog entry.
 
 ## 3. Access modes
 
-A consumer must choose **exactly one** mode. Mixing them puts the same classes on two classpaths:
+A consumer must first choose **exactly one** artifact for its server family (`UltiKits-Zero` for both,
+`UltiKits-Zero-Paper`, or `UltiKits-Zero-Folia`), then **exactly one** access mode. Mixing modes puts
+the same classes on two classpaths:
+
+| Artifact | Server | Platform entry |
+| --- | --- | --- |
+| `UltiKits-Zero` | Paper and Folia (Folia detected at runtime) | `UniversalPlatform.create(this)` |
+| `UltiKits-Zero-Paper` | Paper | `new PaperPlatform(this)` |
+| `UltiKits-Zero-Folia` | Folia | `new FoliaPlatform(this)` |
 
 | Mode | Consumer change | First-start network | Relocatable |
 | --- | --- | --- | --- |
@@ -170,8 +182,10 @@ exception inside the plugin. Offline servers should use shade.
 - Shading `com.ultikits.zero` is supported and recommended; relocating Adventure, Gson, SnakeYAML or
   Paper types is forbidden because it changes the identity of server-provided classes.
 - Resource paths are absolute (`/com/ultikits/zero/...`) so relocation does not break catalogs.
-- Package names never appear as string literals and `META-INF/services` is never used, because shade
-  relocation does not rewrite strings or service files.
+- Project package names never appear as string literals and `META-INF/services` is never used,
+  because shade relocation does not rewrite strings or service files. The universal platform entry
+  probes `io.papermc.paper.threadedregions.RegionizedServer`; that is a server API class, not a
+  project package, and it is intentionally not rewritten.
 - Two plugins may coexist on one server with different Zero versions; they must not communicate
   through Zero's classes.
 
@@ -241,6 +255,7 @@ catalog keys; pass localized `Text` values through the builders to translate the
 
 ## 9. Non-goals
 
-Spigot and Folia; Paper versions other than the baseline; cross-version reflection into CraftBukkit
-or NMS; module systems, clouds, panels and admin commands; AOP transactions and agents; economy,
-teleport, mail or notification domain services; reactive declarative GUIs; bStats; a testkit in 1.0.
+Spigot; Paper or Folia versions other than the shared Paper API baseline; entity- or chunk-scoped
+region affinity in the public `Scheduler` surface; cross-version reflection into CraftBukkit or NMS;
+module systems, clouds, panels and admin commands; AOP transactions and agents; economy, teleport,
+mail or notification domain services; reactive declarative GUIs; bStats; a testkit in 1.0.

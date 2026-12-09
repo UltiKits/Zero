@@ -1,17 +1,25 @@
 # Quick start
 
-Zero is a plain library, not a plugin. You add one coordinate, construct it in `onEnable`, and close
-it in `onDisable`. There is no `depend`, no `connect()` and no global singleton.
+Zero is a plain library, not a plugin. You add one coordinate for your server family, construct it in
+`onEnable`, and close it in `onDisable`. There is no `depend`, no `connect()` and no global singleton.
 
 ## 1. Add the library
 
-Shade it into your plugin:
+Choose one artifact:
+
+| Artifact | Server | Platform entry |
+| --- | --- | --- |
+| `UltiKits-Zero` | Paper and Folia (auto-detected) | `UniversalPlatform.create(this)` |
+| `UltiKits-Zero-Paper` | Paper | `new PaperPlatform(this)` |
+| `UltiKits-Zero-Folia` | Folia | `new FoliaPlatform(this)` |
+
+Shade the chosen artifact into your plugin:
 
 ```xml
 <dependency>
   <groupId>com.ultikits</groupId>
   <artifactId>UltiKits-Zero</artifactId>
-  <version>0.4.0</version>
+  <version>0.5.0</version>
   <scope>compile</scope>
 </dependency>
 ```
@@ -26,16 +34,21 @@ main: com.example.myplugin.MyPlugin
 version: '1.0.0'
 api-version: '1.21'
 libraries:
-  - com.ultikits:UltiKits-Zero:0.4.0
+  - com.ultikits:UltiKits-Zero:0.5.0
 ```
 
-Choose exactly one mode: shade **or** `libraries`, never both. The first `libraries` start needs
-network access; later starts use Paper's cache.
+Choose exactly one access mode: shade **or** `libraries`, never both. The first `libraries` start
+needs network access; later starts use Paper's cache.
 
 ## 2. Create the plugin
 
 ```java
 public final class MyPlugin extends ZeroPlugin {
+    @Override
+    protected Platform platform() {
+        return UniversalPlatform.create(this);   // or new PaperPlatform(this) / new FoliaPlatform(this)
+    }
+
     @Override
     protected void configure(ZeroBuilder builder) {
         builder.scan("com.example.myplugin")     // required: your own package
@@ -46,8 +59,9 @@ public final class MyPlugin extends ZeroPlugin {
 }
 ```
 
-`scan` only reads your plugin's JAR. `enable()` runs `DISCOVER → VALIDATE → ACTIVATE`; declaration
-errors are aggregated into one `ZeroException` and roll activation back. `onDisable` closes the
+`platform()` is called once on the server thread; the returned `Platform` creates every adapter the
+composition root needs. `scan` only reads your plugin's JAR. `enable()` runs
+`DISCOVER → VALIDATE → ACTIVATE`; declaration errors are aggregated into one `ZeroException` and roll activation back. `onDisable` closes the
 instance: listeners, tasks and the data store are released in reverse order.
 
 Anything available from `Zero`:

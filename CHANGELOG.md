@@ -4,6 +4,54 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/). `0.x` is experimental; see `COMPATIBILITY.md`.
 
+## [0.5.0] - 2026-12-09
+
+The multi-platform architecture release: ten modules, three artifacts, an explicit `Platform` SPI
+and Paper + Folia support. Runtime behaviour of the slices is unchanged; this is a structural
+breaking change.
+
+### Added
+
+- `Platform` composition SPI (`com.ultikits.zero.api.entry`) plus the `CommandInstaller` and
+  `ConfigBinder` ports; `ZeroRuntime` obtains every adapter through it.
+- `Zero.builder(JavaPlugin, Platform)` and `ZeroPlugin.platform()`; Paper, Folia and universal
+  platform entries (`PaperPlatform`, `FoliaPlatform`, `UniversalPlatform.create`).
+- `UiBackend.shutdown()` default method so the composition root no longer needs a concrete UI
+  implementation.
+- `UltiKits-Zero-Paper` and `UltiKits-Zero-Folia` coordinates; the universal `UltiKits-Zero` now
+  detects Folia at runtime and selects the matching platform.
+- Folia runtime backend using `GlobalRegionScheduler`, `AsyncScheduler` and `isGlobalTickThread`.
+- Package split: `game.*` → `api.*`, `platform.data.*` → `data.*`, Bukkit adapters under
+  `com.ultikits.zero.bukkit.*`, Paper/Folia under `com.ultikits.zero.platform.{paper,folia}.*`.
+- ADR-0013 (ten modules, three artifacts, package renames) and ADR-0014 (`Platform` SPI and
+  explicit injection); `ARCH-Z22` raises the rule budget to 27.
+- Aggregate JaCoCo coverage gate, platform isolation artifact ITs, Folia MockBukkit lane and a
+  Folia smoke script.
+- `docs/releases/0.5.0.md`.
+
+### Changed
+
+- `bootstrap` is a standalone module whose compile classpath contains only `kernel`, `api` and the
+  provided server API; it never imports `data`, `bukkit`, `paper` or `folia`.
+- `distributions/` groups the three published artifacts and shares shade/flatten/failsafe
+  configuration through a `pom` aggregator.
+- The API index allows the three platform entry packages and records them as
+  `layer=platform, slice=entry`; other public platform types still fail.
+- `data` is platform independent; it no longer lives under `platform`.
+
+### Removed
+
+- `Zero.builder(JavaPlugin)` and the four-module topology (`ultikits-zero-kernel`,
+  `ultikits-zero-game`, `ultikits-zero-platform`, `ultikits-zero-distribution`).
+- `platform.data.json.internal` and the Paper-prefixed adapter class names.
+
+### Fixed
+
+- Composition-root listener registration for `@PlayerCache` now goes through the platform port
+  instead of importing a Paper adapter.
+- Coverage is measured once over the whole reactor instead of per module, so code tested by the
+  universal artifact is no longer reported as uncovered in its own module.
+
 ## [0.4.0] - 2026-12-08
 
 The deferred-gap release: command execution policies, writable and extensible configuration, query

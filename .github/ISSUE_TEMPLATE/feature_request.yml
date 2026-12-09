@@ -55,7 +55,7 @@ body:
     attributes:
       label: Scope checks
       options:
-        - label: This is not one of the documented non-goals (modules, cloud, AOP, economy/mail domains, Folia, Spigot, admin commands).
+        - label: This is not one of the documented non-goals (modules, cloud, AOP, economy/mail domains, Spigot, admin commands).
           required: true
         - label: This does not require a new runtime dependency.
           required: true

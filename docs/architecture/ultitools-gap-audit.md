@@ -1,6 +1,6 @@
 # UltiTools API and developer-experience gap audit
 
-Status: active. Baseline: `0.4.0`. Owner: architecture owner. Review: every minor release and when
+Status: active. Baseline: `0.5.0`. Owner: architecture owner. Review: every minor release and when
 the UltiTools comparison baseline moves.
 
 This page records the comparison that drives the `0.3.0` and `0.4.0` developer-experience closures.

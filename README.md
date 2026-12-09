@@ -2,14 +2,15 @@
 
 [![CI](https://github.com/UltiKits/Zero/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/UltiKits/Zero/actions/workflows/ci.yml)
 
-A strictly layered, zero-dependency Paper plugin library: typed commands, configuration, messages,
-items, data, UI, scheduling and diagnostics — without a plugin host, a module loader or a cloud
-surface.
+A strictly layered, zero-dependency Paper and Folia plugin library: typed commands, configuration,
+messages, items, data, UI, scheduling and diagnostics — without a plugin host, a module loader or a
+cloud surface.
 
-> **Status: `0.4.0` (M8 API and developer-experience gap closure).** The container, lifecycle, typed commands,
-> YAML configuration, messages, rich items, the asynchronous JSON data store, UI menus and Paper dialogs
-> are implemented and tested; `0.4.0` closes the deferred command, configuration, data, UI and runtime gaps
-> against UltiTools. The surface is still experimental and may change until 1.0.
+> **Status: `0.5.0` (multi-platform architecture release).** Ten modules, three published artifacts
+> and an explicit `Platform` SPI: the same source runs on Paper and Folia, and the platform-specific
+> builds contain only their own adapters. The container, typed commands, YAML configuration, messages,
+> rich items, the asynchronous JSON data store, UI menus and dialogs are implemented and tested. The
+> surface is still experimental and may change until 1.0.
 
 ## Why another library
 
@@ -32,23 +33,32 @@ singleton and no network lifecycle.
 | **Zero runtime downloads** | The library never downloads; only Paper's library loader may resolve before `onEnable` | `SourceRulesTest`, rules `ARCH-Z16` |
 | **Zero silent failure** | Declaration errors are aggregated before activation; runtime errors carry `ZERO-*` codes | Error catalog gate, `GOV-Z03` |
 
-## What 0.4.0 ships
+## What 0.5.0 ships
 
-- **Four Maven modules, one published artifact.** `kernel` (no Paper on its classpath), `game`
-  (plugin-author contracts), `platform` (the only layer allowed to call Bukkit), `distribution`
-  (composition root, published as `com.ultikits:UltiKits-Zero`).
-- **Compile-enforced layer direction.** `kernel` has no `paper-api`; `game` has no `platform`;
-  `platform` has no `bootstrap`; Enforcer forbids the reverse edges.
+- **Ten Maven modules, three published artifacts.** `kernel` (no Paper on its classpath), `api`
+  (plugin-author contracts and ports), `data` (platform-independent JSON store), `bukkit` (shared
+  Bukkit adapters), `paper` (registry-backed dialogs and the Paper entry), `folia` (regionized
+  scheduling), `bootstrap` (entry points and the composition root), and three distributions under
+  `distributions/`: `UltiKits-Zero` (universal), `UltiKits-Zero-Paper`, `UltiKits-Zero-Folia`.
+- **Compile-enforced layer direction.** `kernel` has no `paper-api`; `api` has no platform
+  implementation; `data` has no Bukkit; `bootstrap` has no implementation module; Enforcer forbids
+  the reverse edges and `ARCH-Z22` proves the composition root stays abstract.
+- **Explicit platform injection.** `Zero.builder(plugin, platform)` and
+  `ZeroPlugin.platform()`; Paper/Folia/universal entries are `PaperPlatform`, `FoliaPlatform` and
+  `UniversalPlatform.create(plugin)`. The composition root never guesses or reflects.
+- **Paper + Folia.** `bukkit` holds the shared adapters, `paper` adds the dialog API, and `folia`
+  replaces only scheduling and the global-thread check.
 - **Executable gates.** ArchUnit layer/slice rules, source scans for forbidden APIs and package
   names, POM scope policy, flattened-POM and shaded-JAR assertions, error-code and debt checks,
   Javadoc and coverage reports.
 - **A real data slice.** `Zero.data(Class)` with `Entity<String>`/`Entity<Long>`, an asynchronous
   single-writer JSON store, indexes, ordering, paging, transactions and flush-on-close.
 - **Paper dialogs and localized items.** `Notice`, `Confirm` and `Form` use Paper's Dialog API;
-  items support a controlled data-component allowlist and plugin-scoped markers.
+  items support a controlled data-component allowlist and plugin-scoped markers. Folia reuses the
+  same adapters.
 - **API completeness for the daily 20%.** Query operators and repository batch methods, `Items`
   stack codecs, click-aware menus with in-place updates, typed dialog inputs, per-recipient message
-  rendering and an injectable locale resolver; 66 of the 100 public types allowed by ADR-0010.
+  rendering and an injectable locale resolver; 72 of the 100 public types allowed by ADR-0010.
 - **Deferred-gap closure (`0.4.0`).** Command concurrency admission (`@UsageLimit`) and
   configuration-bound cooldowns, custom configuration converters and `ConfigModel.save()`,
   `Query.limit/offset` and `Op.LIKE`, a `PagedMenu` with flicker-free navigation, `Button.refresh`,
@@ -83,7 +93,8 @@ singleton and no network lifecycle.
 | M5 | Relocation, `libraries`, benchmarks, docs, `0.1.0` release gate — **completed in 0.2.0** |
 | M6 | Data/UI hardening, real-server and release gates, `0.2.0` — **done** |
 | M7 | API/developer-experience completion and the `0.3.0` release — **done** |
-| **M8** (current) | Deferred-gap closure, UI/data ergonomics and the `0.4.0` release — **done** |
+| M8 | Deferred-gap closure, UI/data ergonomics and the `0.4.0` release — **done** |
+| **M9** (current) | Ten modules, three artifacts, Paper + Folia and the `0.5.0` release — **done** |
 
 ## Build from source
 
@@ -93,14 +104,16 @@ needed; the repository pins Maven 3.9.11 through the wrapper.
 ```bash
 export JAVA_HOME=/path/to/jdk-25          # Windows: set JAVA_HOME=...
 ./mvnw -B -ntp clean verify               # all gates
-./mvnw -B -ntp -pl ultikits-zero-kernel test
-./mvnw -B -ntp -pl ultikits-zero-distribution -am package
+./mvnw -B -ntp -pl kernel test
+./mvnw -B -ntp -pl distributions/distribution-universal -am package
 ./mvnw spotless:apply                     # apply google-java-format
 ```
 
-`verify` prints the structure report to `ultikits-zero-distribution/target/structure-report.md` and
-`structure-report.json`. The shaded artifact is
-`ultikits-zero-distribution/target/UltiKits-Zero-0.4.0.jar`.
+`verify` prints the structure report to `distributions/distribution-universal/target/structure-report.md`
+and `structure-report.json`. The shaded artifacts are
+`distributions/distribution-universal/target/UltiKits-Zero-0.5.0.jar`,
+`distributions/distribution-paper/target/UltiKits-Zero-Paper-0.5.0.jar` and
+`distributions/distribution-folia/target/UltiKits-Zero-Folia-0.5.0.jar`.
 
 Builds must run on JDK 25: the Enforcer rejects other JVMs with a clear message, because the format
 gate and the Paper baseline are pinned together.
@@ -109,10 +122,14 @@ gate and the Paper baseline are pinned together.
 
 | Path | Purpose |
 | --- | --- |
-| `ultikits-zero-kernel` | Platform-free contracts and mechanisms |
-| `ultikits-zero-game` | Plugin-author contracts; controlled Paper types in signatures |
-| `ultikits-zero-platform` | Paper/file-system adapters; the only layer that calls Bukkit |
-| `ultikits-zero-distribution` | Composition root, shaded artifact, architecture gates |
+| `kernel` | Platform-free contracts and mechanisms |
+| `api` | Plugin-author contracts, ports and the `Platform` composition SPI |
+| `data` | Platform-independent JSON data store |
+| `bukkit` | Shared Bukkit-API adapters (no Paper-only API) |
+| `paper` | Paper dialog rendering and the Paper platform entry |
+| `folia` | Folia regionized runtime and the Folia platform entry |
+| `bootstrap` | `Zero`/`ZeroBuilder`/`ZeroPlugin` and the composition root |
+| `distributions/` | The three published artifacts, their shade/flatten config and repository gates |
 | `docs/ultikits-zero-design.md` | The seed design document (Chinese, authoritative for intent) |
 | `docs/adr/` | Architecture decision records |
 | `docs/architecture/` | Owners, rule status, debt ledger |
@@ -120,7 +137,14 @@ gate and the Paper baseline are pinned together.
 
 ## Integration
 
-Choose **exactly one** access mode; mixing them makes the classpath ambiguous.
+Choose **exactly one** artifact for your server family and exactly one access mode; mixing them
+makes the classpath ambiguous.
+
+| Artifact | Server | Platform entry |
+| --- | --- | --- |
+| `com.ultikits:UltiKits-Zero` | Paper and Folia (auto-detected) | `UniversalPlatform.create(this)` |
+| `com.ultikits:UltiKits-Zero-Paper` | Paper only | `new PaperPlatform(this)` |
+| `com.ultikits:UltiKits-Zero-Folia` | Folia only | `new FoliaPlatform(this)` |
 
 Shade into the plugin:
 
@@ -128,7 +152,7 @@ Shade into the plugin:
 <dependency>
   <groupId>com.ultikits</groupId>
   <artifactId>UltiKits-Zero</artifactId>
-  <version>0.4.0</version>
+  <version>0.5.0</version>
 </dependency>
 ```
 
@@ -140,14 +164,31 @@ main: com.example.myplugin.MyPlugin
 version: '1.0.0'
 api-version: '1.21'
 libraries:
-  - com.ultikits:UltiKits-Zero:0.4.0
+  - com.ultikits:UltiKits-Zero:0.5.0
+```
+
+Register the platform in `onEnable`:
+
+```java
+public final class MyPlugin extends ZeroPlugin {
+    @Override
+    protected Platform platform() {
+        return UniversalPlatform.create(this);   // or new PaperPlatform(this) / new FoliaPlatform(this)
+    }
+
+    @Override
+    protected void configure(ZeroBuilder builder) {
+        builder.scan("com.example.myplugin");
+    }
+}
 ```
 
 `paper-plugin.yml` supports the same idea through a `PluginLoader`; see the design document §2.4.
-The shaded and `libraries` samples under `examples/` are built by CI. The real-server smoke script
-(`scripts/paper-smoke.sh`) is wired to a configurable Paper download; it is skipped when the CI
-secret is absent. Paper 26.3, Adventure 5.2.0, Java 25 and Minecraft API 1.21 are the only supported
-platform; Spigot and Folia are explicit non-goals.
+The shaded and `libraries` samples under `examples/` are built by CI. The real-server smoke scripts
+(`scripts/paper-smoke.sh`, `scripts/folia-smoke.sh`) are wired to configurable downloads and are
+skipped when the CI secrets are absent. Paper 26.3, Folia builds that expose the same Paper API,
+Adventure 5.2.0, Java 25 and Minecraft API 1.21 are the supported platforms; Spigot remains a
+non-goal.
 
 ## Governance
 

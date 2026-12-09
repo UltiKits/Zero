@@ -9,7 +9,8 @@ part of the library reactor; it proves the artifact is usable from an ordinary p
 ./mvnw -B -ntp -f examples/zero-demo/pom.xml package
 ```
 
-Copy `target/zero-demo-0.4.0.jar` into a Paper `plugins/` directory. On first start the plugin
+Copy `target/zero-demo-0.5.0.jar` into a Paper or Folia `plugins/` directory. The demo uses the
+universal artifact, so `UniversalPlatform.create(this)` selects the matching platform at runtime. On first start the plugin
 writes a commented `config.yml`, loads `messages/en.yml` and `messages/zh.yml`, and registers:
 
 | Command | Shows |
@@ -28,9 +29,10 @@ configuration and running `/zero-smoke` after `zero.reload()` (or restarting) ap
 `DemoConfig.onReload()` invalidates the cached shop title so the next `/shop` reads the new value.
 
 
-## Real Paper smoke test
+## Real-server smoke tests
 
-The CI job builds this plugin and runs `scripts/paper-smoke.sh`, which starts a Paper 26.3 server,
-executes `/zero-smoke` from the console and asserts the `ZERO-SMOKE OK` marker. The command exercises
+The CI jobs build this plugin and run `scripts/paper-smoke.sh` (Paper 26.3) or
+`scripts/folia-smoke.sh` (Folia, when `FOLIA_DOWNLOAD_URL` is configured). Both start the server,
+execute `/zero-smoke` from the console and assert the `ZERO-SMOKE OK` marker. The command exercises
 commands, data persistence and item rendering; UI interactions use MockBukkit and the release UAT
 checklist.

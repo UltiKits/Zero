@@ -1,6 +1,6 @@
 package com.example.zerodemo;
 
-import com.ultikits.zero.game.text.Messages;
+import com.ultikits.zero.api.text.Messages;
 import com.ultikits.zero.kernel.command.annotation.Command;
 import com.ultikits.zero.kernel.command.annotation.Cooldown;
 import com.ultikits.zero.kernel.command.annotation.Subcommand;

@@ -3,6 +3,8 @@ package com.example.zerodemo;
 import com.ultikits.zero.Zero;
 import com.ultikits.zero.ZeroBuilder;
 import com.ultikits.zero.ZeroPlugin;
+import com.ultikits.zero.api.entry.Platform;
+import com.ultikits.zero.platform.universal.UniversalPlatform;
 import com.ultikits.zero.kernel.data.Query;
 import java.util.List;
 import org.bukkit.command.CommandSender;
@@ -15,6 +17,11 @@ import org.bukkit.entity.Player;
 public final class ZeroDemoPlugin extends ZeroPlugin {
 
     private Zero zero;
+
+    @Override
+    protected Platform platform() {
+        return UniversalPlatform.create(this);
+    }
 
     @Override
     protected void configure(ZeroBuilder builder) {
