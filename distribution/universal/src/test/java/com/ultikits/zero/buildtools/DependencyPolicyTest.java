@@ -19,9 +19,9 @@ class DependencyPolicyTest {
     private static final String PAPER = "paper";
     private static final String FOLIA = "folia";
     private static final String BOOTSTRAP = "bootstrap";
-    private static final String UNIVERSAL = "distributions/distribution-universal";
-    private static final String PAPER_DISTRIBUTION = "distributions/distribution-paper";
-    private static final String FOLIA_DISTRIBUTION = "distributions/distribution-folia";
+    private static final String UNIVERSAL = "distribution/universal";
+    private static final String PAPER_DISTRIBUTION = "distribution/paper";
+    private static final String FOLIA_DISTRIBUTION = "distribution/folia";
 
     private static final List<String> LEAF_MODULES =
             List.of(
@@ -148,11 +148,12 @@ class DependencyPolicyTest {
         assertThat(Poms.text(Poms.project(root), "packaging")).isEqualTo("pom");
         assertThat(Poms.modules(root))
                 .containsExactly(
-                        KERNEL, API, DATA, BUKKIT, PAPER, FOLIA, BOOTSTRAP, "distributions");
+                        KERNEL, API, DATA, BUKKIT, PAPER, FOLIA, BOOTSTRAP, "distribution");
 
-        assertThat(Poms.modules(Poms.parse(RepoLayout.distributionsPom())))
-                .containsExactly(
-                        "distribution-paper", "distribution-folia", "distribution-universal");
+        assertThat(Poms.modules(Poms.parse(RepoLayout.distributionPom())))
+                .containsExactly("paper", "folia", "universal");
+        assertThat(Poms.text(Poms.project(Poms.parse(RepoLayout.distributionPom())), "artifactId"))
+                .isEqualTo("distribution");
 
         assertThat(artifactId(KERNEL)).isEqualTo("kernel");
         assertThat(artifactId(API)).isEqualTo("api");
@@ -169,7 +170,7 @@ class DependencyPolicyTest {
     @Test
     void rootHasNoDeclaredDependencies() {
         assertThat(Poms.directDependencies(rootPom())).isEmpty();
-        assertThat(Poms.directDependencies(Poms.parse(RepoLayout.distributionsPom()))).isEmpty();
+        assertThat(Poms.directDependencies(Poms.parse(RepoLayout.distributionPom()))).isEmpty();
     }
 
     @Test
@@ -297,7 +298,7 @@ class DependencyPolicyTest {
     @Test
     void deploySkipIsOnlyOverriddenByTheDistributions() {
         assertThat(Poms.property(rootPom(), "maven.deploy.skip")).isEqualTo("true");
-        assertThat(Poms.property(Poms.parse(RepoLayout.distributionsPom()), "maven.deploy.skip"))
+        assertThat(Poms.property(Poms.parse(RepoLayout.distributionPom()), "maven.deploy.skip"))
                 .isEmpty();
         for (String module : List.of(KERNEL, API, DATA, BUKKIT, PAPER, FOLIA, BOOTSTRAP)) {
             assertThat(Poms.property(modulePom(module), "maven.deploy.skip"))

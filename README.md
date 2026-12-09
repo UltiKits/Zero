@@ -39,7 +39,7 @@ singleton and no network lifecycle.
   (plugin-author contracts and ports), `data` (platform-independent JSON store), `bukkit` (shared
   Bukkit adapters), `paper` (registry-backed dialogs and the Paper entry), `folia` (regionized
   scheduling), `bootstrap` (entry points and the composition root), and three distributions under
-  `distributions/`: `UltiKits-Zero` (universal), `UltiKits-Zero-Paper`, `UltiKits-Zero-Folia`.
+  `distribution/`: `UltiKits-Zero` (universal), `UltiKits-Zero-Paper`, `UltiKits-Zero-Folia`.
 - **Compile-enforced layer direction.** `kernel` has no `paper-api`; `api` has no platform
   implementation; `data` has no Bukkit; `bootstrap` has no implementation module; Enforcer forbids
   the reverse edges and `ARCH-Z22` proves the composition root stays abstract.
@@ -105,15 +105,15 @@ needed; the repository pins Maven 3.9.11 through the wrapper.
 export JAVA_HOME=/path/to/jdk-25          # Windows: set JAVA_HOME=...
 ./mvnw -B -ntp clean verify               # all gates
 ./mvnw -B -ntp -pl kernel test
-./mvnw -B -ntp -pl distributions/distribution-universal -am package
+./mvnw -B -ntp -pl distribution/universal -am package
 ./mvnw spotless:apply                     # apply google-java-format
 ```
 
-`verify` prints the structure report to `distributions/distribution-universal/target/structure-report.md`
+`verify` prints the structure report to `distribution/universal/target/structure-report.md`
 and `structure-report.json`. The shaded artifacts are
-`distributions/distribution-universal/target/UltiKits-Zero-0.5.0.jar`,
-`distributions/distribution-paper/target/UltiKits-Zero-Paper-0.5.0.jar` and
-`distributions/distribution-folia/target/UltiKits-Zero-Folia-0.5.0.jar`.
+`distribution/universal/target/UltiKits-Zero-0.5.0.jar`,
+`distribution/paper/target/UltiKits-Zero-Paper-0.5.0.jar` and
+`distribution/folia/target/UltiKits-Zero-Folia-0.5.0.jar`.
 
 Builds must run on JDK 25: the Enforcer rejects other JVMs with a clear message, because the format
 gate and the Paper baseline are pinned together.
@@ -129,7 +129,7 @@ gate and the Paper baseline are pinned together.
 | `paper` | Paper dialog rendering and the Paper platform entry |
 | `folia` | Folia regionized runtime and the Folia platform entry |
 | `bootstrap` | `Zero`/`ZeroBuilder`/`ZeroPlugin` and the composition root |
-| `distributions/` | The three published artifacts, their shade/flatten config and repository gates |
+| `distribution/` | The three published artifacts, their shade/flatten config and repository gates |
 | `docs/ultikits-zero-design.md` | The seed design document (Chinese, authoritative for intent) |
 | `docs/adr/` | Architecture decision records |
 | `docs/architecture/` | Owners, rule status, debt ledger |

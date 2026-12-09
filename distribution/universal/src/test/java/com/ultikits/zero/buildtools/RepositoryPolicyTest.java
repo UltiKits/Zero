@@ -107,7 +107,7 @@ class RepositoryPolicyTest {
                     switch (contractPackage) {
                         case "platform.paper" -> "paper";
                         case "platform.folia" -> "folia";
-                        default -> "distributions/distribution-universal";
+                        default -> "distribution/universal";
                     };
             Path packageInfo =
                     RepoLayout.mainJavaDir(module)

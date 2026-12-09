@@ -46,7 +46,7 @@
    `com.ultikits.zero.platform.paper.PaperPlatform`（可接收显式 `RuntimeBackend`）；
    `folia` 模块提供 `com.ultikits.zero.platform.folia.FoliaPlatform`，内部组合
    `PaperPlatform(plugin, new FoliaRuntimeBackend(plugin))` 并只替换调度与全局线程判定；
-   `distributions/distribution-universal` 提供
+   `distribution/universal` 提供
    `com.ultikits.zero.platform.universal.UniversalPlatform.create(plugin)`。
 5. **唯一运行时探测。** `UniversalPlatform` 用
    `Class.forName("io.papermc.paper.threadedregions.RegionizedServer")` 判断 Folia。该字面量不属于

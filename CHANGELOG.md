@@ -33,7 +33,7 @@ breaking change.
 
 - `bootstrap` is a standalone module whose compile classpath contains only `kernel`, `api` and the
   provided server API; it never imports `data`, `bukkit`, `paper` or `folia`.
-- `distributions/` groups the three published artifacts and shares shade/flatten/failsafe
+- `distribution/` groups the three published artifacts and shares shade/flatten/failsafe
   configuration through a `pom` aggregator.
 - The API index allows the three platform entry packages and records them as
   `layer=platform, slice=entry`; other public platform types still fail.

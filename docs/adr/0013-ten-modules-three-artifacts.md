@@ -1,6 +1,6 @@
 # ADR-0013: Ten modules, three published artifacts, and package renames
 
-> English summary: the reactor is split into ten leaf modules under a shared `distributions/`
+> English summary: the reactor is split into ten leaf modules under a shared `distribution/`
 > aggregator; `kernel` keeps its name, `game` becomes `api`, `platform.data` becomes `data`, the
 > Paper adapters split into `bukkit`/`paper`/`folia`, and three self-contained artifacts are
 > published: `UltiKits-Zero`, `UltiKits-Zero-Paper` and `UltiKits-Zero-Folia`.
@@ -12,7 +12,8 @@
 
 ## 背景
 
-`0.4.0` 的 reactor 只有四个模块：`kernel`、`game`、`platform`、`distribution`。`platform` 同时包含
+`0.4.0` 的 reactor 只有四个模块：`ultikits-zero-kernel`、`ultikits-zero-game`、
+`ultikits-zero-platform`、`ultikits-zero-distribution`。`platform` 同时包含
 JSON 存储、纯 Bukkit 适配器和 Paper Dialog API，一个发布物承载全部内容，Folia 与 Spigot 都是明确
 的非目标。这个形状在「只支持 Paper」时是合理的，但它把两种需求绑死了：
 
@@ -27,10 +28,10 @@ JSON 存储、纯 Bukkit 适配器和 Paper Dialog API，一个发布物承载�
 
 ## 决策
 
-1. **十个叶子模块 + 一个 `distributions/` 聚合器。** 目录与 artifactId：
+1. **十个叶子模块 + 一个 `distribution/` 聚合器。** 目录与 artifactId：
    `kernel`、`api`、`data`、`bukkit`、`paper`、`folia`、`bootstrap`，以及
-   `distributions/distribution-universal`、`distributions/distribution-paper`、
-   `distributions/distribution-folia`。`distributions/pom.xml` 是 `packaging=pom` 的聚合器与共享
+   `distribution/universal`、`distribution/paper`、
+   `distribution/folia`。`distribution/pom.xml` 是 `packaging=pom` 的聚合器与共享
    父 POM，自身继承 `maven.deploy.skip=true`；只有三个子模块覆盖为 `false`。
 2. **包名随模块改名。** `com.ultikits.zero.game.*` → `com.ultikits.zero.api.*`；
    `com.ultikits.zero.platform.data.json.internal` → `com.ultikits.zero.data.internal`；纯 Bukkit
@@ -66,7 +67,7 @@ JSON 存储、纯 Bukkit 适配器和 Paper Dialog API，一个发布物承载�
 - 负面：包名与坐标改名是一次全量破坏；所有消费者必须改 import、改依赖坐标，并在 `ZeroPlugin`
   子类中声明平台。
 - 负面：Paper/Folia 产物不单独发布 sources/javadoc，调试时需参考 universal 的文档。
-- 中性：`distributions/` 只是一个目录分组与共享父 POM，不是运行时层；它不发布自身。
+- 中性：`distribution/` 只是一个目录分组与共享父 POM，不是运行时层；它不发布自身。
 
 ## 替代方案
 
@@ -76,7 +77,7 @@ JSON 存储、纯 Bukkit 适配器和 Paper Dialog API，一个发布物承载�
   代码；这正是本 ADR 要消除的重复。
 - **发布全部十个模块的 thin JAR。** 消费者需要声明多个坐标并自行对齐版本，与「一条依赖」的目标
   冲突；且 `kernel`/`api` 的公共面会被当成稳定契约。
-- **三个 distribution 各自复制全部构建配置。** 可行但重复；`distributions/pom.xml` 的
+- **三个 distribution 各自复制全部构建配置。** 可行但重复；`distribution/pom.xml` 的
   pluginManagement 已经承担 shade/flatten/failsafe 配置，子模块只声明依赖。
 
 ## 复核日期

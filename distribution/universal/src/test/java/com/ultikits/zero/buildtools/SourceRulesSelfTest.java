@@ -33,7 +33,7 @@ class SourceRulesSelfTest {
     @Test
     void everyRuleFiresOnItsFixture() {
         Path fixtures =
-                RepoLayout.moduleDir("distributions/distribution-universal")
+                RepoLayout.moduleDir("distribution/universal")
                         .resolve("src/test/resources/fixtures/violations");
         SourceRules.Scan scan = SourceRules.fixtureTree(fixtures, MAX_LINES).scan();
         assertThat(scan.files()).isNotEmpty();

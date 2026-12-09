@@ -36,7 +36,7 @@ exception without an ADR and a debt row.
    rule constrains this library's layers, not its users.
 9. **Three published coordinates:** `com.ultikits:UltiKits-Zero` (universal),
    `com.ultikits:UltiKits-Zero-Paper`, `com.ultikits:UltiKits-Zero-Folia`. Internal modules and the
-   `distributions` aggregator never deploy.
+   `distribution` aggregator never deploy.
 10. **No baseline file.** A rule violation fails the build; exceptions are ADR + debt rows with an
     owner, an expiry version and an exit condition.
 
@@ -64,7 +64,7 @@ export JAVA_HOME=/path/to/jdk-25
 ./mvnw -B -ntp test                         # fast unit/architecture/source/policy gate
 ./mvnw -B -ntp -pl kernel test              # kernel lane: no Paper on the classpath
 ./mvnw -B -ntp -pl bootstrap dependency:tree -Dscope=compile   # composition root: no implementation on the compile classpath
-./mvnw -B -ntp -pl distributions/distribution-universal -am package
+./mvnw -B -ntp -pl distribution/universal -am package
 ./mvnw spotless:apply                        # rewrite Java sources with the canonical format
 ```
 
@@ -72,12 +72,12 @@ export JAVA_HOME=/path/to/jdk-25
 
 | File | Produced by |
 | --- | --- |
-| `distributions/distribution-universal/target/structure-report.md` / `.json` | `StructureReportIT` |
-| `distributions/distribution-universal/target/UltiKits-Zero-<version>.jar` | jar + shade |
-| `distributions/distribution-universal/target/UltiKits-Zero-<version>-sources.jar` | source plugin |
-| `distributions/distribution-paper/target/UltiKits-Zero-Paper-<version>.jar` | jar + shade |
-| `distributions/distribution-folia/target/UltiKits-Zero-Folia-<version>.jar` | jar + shade |
-| `distributions/distribution-universal/.flattened-pom.xml` | flatten plugin (gitignored) |
+| `distribution/universal/target/structure-report.md` / `.json` | `StructureReportIT` |
+| `distribution/universal/target/UltiKits-Zero-<version>.jar` | jar + shade |
+| `distribution/universal/target/UltiKits-Zero-<version>-sources.jar` | source plugin |
+| `distribution/paper/target/UltiKits-Zero-Paper-<version>.jar` | jar + shade |
+| `distribution/folia/target/UltiKits-Zero-Folia-<version>.jar` | jar + shade |
+| `distribution/universal/.flattened-pom.xml` | flatten plugin (gitignored) |
 
 ## 4. Gate map
 

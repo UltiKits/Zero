@@ -7,7 +7,7 @@
     <!--
         Aggregator and parent for the UltiKits Zero reactor. Three artifacts are published:
         com.ultikits:UltiKits-Zero (universal), UltiKits-Zero-Paper and UltiKits-Zero-Folia, all
-        built under distributions/. This POM produces no JAR and never deploys
+        built under distribution/. This POM produces no JAR and never deploys
         (maven.deploy.skip=true, overridden only by the three distributions).
 
         Layer direction is enforced physically by the modules: kernel has no paper-api on its
@@ -56,7 +56,7 @@
         <module>folia</module>
         <module>bootstrap</module>
         <!-- Aggregator for the three published distributions. -->
-        <module>distributions</module>
+        <module>distribution</module>
     </modules>
 
     <properties>
@@ -98,7 +98,7 @@
         <maven-gpg-plugin.version>3.2.7</maven-gpg-plugin.version>
         <central-publishing-maven-plugin.version>0.8.0</central-publishing-maven-plugin.version>
 
-        <!-- Only ultikits-zero-distribution publishes. The parent and internal modules skip. -->
+        <!-- Only the three distributions publish. The parent and every internal module skip. -->
         <maven.deploy.skip>true</maven.deploy.skip>
 
         <!-- Set to true to rewrite compatibility/api-index.json from the current sources. -->

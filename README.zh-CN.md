@@ -34,7 +34,7 @@ UltiKits Zero 只取其中「日常 20%」，把它做成普通库：消费者�
 
 - **十个 Maven 模块、三个发布物。** `kernel`（classpath 上没有 Paper）、`api`（插件作者契约与端口）、
   `data`（平台无关 JSON 存储）、`bukkit`（共享 Bukkit 适配）、`paper`（Dialog 与 Paper 入口）、
-  `folia`（区域化调度）、`bootstrap`（入口与组合根），以及 `distributions/` 下的三个发布物：
+  `folia`（区域化调度）、`bootstrap`（入口与组合根），以及 `distribution/` 下的三个发布物：
   `UltiKits-Zero`（通用）、`UltiKits-Zero-Paper`、`UltiKits-Zero-Folia`。
 - **编译期强制层方向。** `kernel` 没有 `paper-api`；`api` 不依赖平台实现；`data` 不依赖 Bukkit；
   `bootstrap` 不依赖任何实现模块；Enforcer 禁止反向依赖，`ARCH-Z22` 证明组合根保持抽象。
@@ -89,15 +89,15 @@ UltiKits Zero 只取其中「日常 20%」，把它做成普通库：消费者�
 export JAVA_HOME=/path/to/jdk-25          # Windows: set JAVA_HOME=...
 ./mvnw -B -ntp clean verify               # 全部门禁
 ./mvnw -B -ntp -pl kernel test
-./mvnw -B -ntp -pl distributions/distribution-universal -am package
+./mvnw -B -ntp -pl distribution/universal -am package
 ./mvnw spotless:apply                     # 应用 google-java-format
 ```
 
-`verify` 会生成 `distributions/distribution-universal/target/structure-report.md` 与
+`verify` 会生成 `distribution/universal/target/structure-report.md` 与
 `structure-report.json`。三个 shaded 产物分别位于
-`distributions/distribution-universal/target/UltiKits-Zero-0.5.0.jar`、
-`distributions/distribution-paper/target/UltiKits-Zero-Paper-0.5.0.jar` 与
-`distributions/distribution-folia/target/UltiKits-Zero-Folia-0.5.0.jar`。
+`distribution/universal/target/UltiKits-Zero-0.5.0.jar`、
+`distribution/paper/target/UltiKits-Zero-Paper-0.5.0.jar` 与
+`distribution/folia/target/UltiKits-Zero-Folia-0.5.0.jar`。
 
 构建必须在 JDK 25 上运行：Enforcer 会以明确信息拒绝其他 JVM，因为格式门禁与 Paper 基线是绑定固定的。
 
@@ -112,7 +112,7 @@ export JAVA_HOME=/path/to/jdk-25          # Windows: set JAVA_HOME=...
 | `paper` | Paper Dialog 渲染与 Paper 平台入口 |
 | `folia` | Folia 区域化运行时与 Folia 平台入口 |
 | `bootstrap` | `Zero`/`ZeroBuilder`/`ZeroPlugin` 与组合根 |
-| `distributions/` | 三个发布物、shade/flatten 配置与仓库门禁 |
+| `distribution/` | 三个发布物、shade/flatten 配置与仓库门禁 |
 | `docs/ultikits-zero-design.md` | 种子设计文档（中文，意图的权威来源） |
 | `docs/adr/` | 架构决策记录 |
 | `docs/architecture/` | owner、规则状态、债务台账 |

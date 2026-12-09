@@ -20,12 +20,12 @@ public final class RepoLayout {
                     "paper",
                     "folia",
                     "bootstrap",
-                    "distributions/distribution-universal",
-                    "distributions/distribution-paper",
-                    "distributions/distribution-folia");
+                    "distribution/universal",
+                    "distribution/paper",
+                    "distribution/folia");
 
-    public static final String DISTRIBUTIONS_DIR = "distributions";
-    public static final String UNIVERSAL_DISTRIBUTION = "distribution-universal";
+    public static final String DISTRIBUTION_DIR = "distribution";
+    public static final String UNIVERSAL_DISTRIBUTION = "universal";
 
     private RepoLayout() {}
 
@@ -69,12 +69,12 @@ public final class RepoLayout {
                 .toList();
     }
 
-    public static Path distributionsPom() {
-        return root().resolve(DISTRIBUTIONS_DIR).resolve("pom.xml");
+    public static Path distributionPom() {
+        return root().resolve(DISTRIBUTION_DIR).resolve("pom.xml");
     }
 
     public static Path distributionDir(String name) {
-        return root().resolve(DISTRIBUTIONS_DIR).resolve(name);
+        return root().resolve(DISTRIBUTION_DIR).resolve(name);
     }
 
     public static Path docsDir() {

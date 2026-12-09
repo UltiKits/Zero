@@ -20,11 +20,11 @@ records that policy; ADR-0013/0014 record the `0.5.0` topology and platform SPI.
 | platform | `paper` | `paper/` | no |
 | platform | `folia` | `folia/` | no |
 | bootstrap | `bootstrap` | `bootstrap/` | no |
-| distribution | `UltiKits-Zero` | `distributions/distribution-universal/` | **yes** |
-| distribution | `UltiKits-Zero-Paper` | `distributions/distribution-paper/` | **yes** |
-| distribution | `UltiKits-Zero-Folia` | `distributions/distribution-folia/` | **yes** |
+| distribution | `UltiKits-Zero` | `distribution/universal/` | **yes** |
+| distribution | `UltiKits-Zero-Paper` | `distribution/paper/` | **yes** |
+| distribution | `UltiKits-Zero-Folia` | `distribution/folia/` | **yes** |
 
-`distributions/pom.xml` is an internal `pom` aggregator and shared build parent; it never deploys.
+`distribution/pom.xml` is an internal `pom` aggregator and shared build parent; it never deploys.
 Dependency direction: `bootstrap → api → kernel`; `data → api, kernel`; `bukkit → data, api, kernel`;
 `paper → bukkit, …`; `folia → paper, …`; distributions depend on `bootstrap` plus their platform
 chain. `bootstrap` has no compile dependency on `data`/`bukkit`/`paper`/`folia` (`ARCH-Z22`).
@@ -69,7 +69,7 @@ subpackage. Public platform entry packages are the only exception to "no public 
 | platform | ui | `platform.paper.ui`, `platform.paper.ui.internal` | Paper dialog converter/presenter |
 | platform | entry | `platform.folia` | public `FoliaPlatform` |
 | platform | runtime | `platform.folia.runtime`, `platform.folia.runtime.internal` | regionized scheduler backend |
-| platform | entry | `platform.universal` | public `UniversalPlatform` (in `distribution-universal`) |
+| platform | entry | `platform.universal` | public `UniversalPlatform` (in `universal`) |
 
 `ApiIndexTest` allows public types in the platform layer only inside the three exact platform entry
 packages; every other platform package rejects them. Internal package documentation and API status live in the

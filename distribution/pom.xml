@@ -17,15 +17,15 @@
         The shade/flatten/failsafe configuration lives in pluginManagement so each child declares
         the plugin without repeating the configuration.
     -->
-    <artifactId>distributions</artifactId>
+    <artifactId>distribution</artifactId>
     <packaging>pom</packaging>
-    <name>UltiKits Zero :: Distributions</name>
+    <name>UltiKits Zero :: Distribution</name>
     <description>Aggregator and shared build parent for the three published artifacts.</description>
 
     <modules>
-        <module>distribution-paper</module>
-        <module>distribution-folia</module>
-        <module>distribution-universal</module>
+        <module>paper</module>
+        <module>folia</module>
+        <module>universal</module>
     </modules>
 
     <distributionManagement>

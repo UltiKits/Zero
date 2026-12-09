@@ -54,7 +54,7 @@ jobs:
       - name: Add the structure report to the job summary
         if: always()
         run: |
-          REPORT="distributions/distribution-universal/target/structure-report.md"
+          REPORT="distribution/universal/target/structure-report.md"
           if [ -f "$REPORT" ]; then
             cat "$REPORT" >> "$GITHUB_STEP_SUMMARY"
           fi
@@ -67,12 +67,12 @@ jobs:
           if-no-files-found: warn
           retention-days: 7
           path: |
-            distributions/distribution-universal/target/structure-report.md
-            distributions/distribution-universal/target/structure-report.json
-            distributions/distribution-universal/target/UltiKits-Zero-*.jar
-            distributions/distribution-paper/target/UltiKits-Zero-Paper-*.jar
-            distributions/distribution-folia/target/UltiKits-Zero-Folia-*.jar
-            distributions/distribution-universal/.flattened-pom.xml
+            distribution/universal/target/structure-report.md
+            distribution/universal/target/structure-report.json
+            distribution/universal/target/UltiKits-Zero-*.jar
+            distribution/paper/target/UltiKits-Zero-Paper-*.jar
+            distribution/folia/target/UltiKits-Zero-Folia-*.jar
+            distribution/universal/.flattened-pom.xml
 
   kernel-lane:
     name: Kernel lane (no Paper)

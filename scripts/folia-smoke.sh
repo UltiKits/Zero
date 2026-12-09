@@ -15,7 +15,7 @@ if [ ! -f "$FOLIA_JAR" ]; then
   fi
   curl --fail --location --retry 3 "$FOLIA_DOWNLOAD_URL" --output "$FOLIA_JAR"
 fi
-cp "$ROOT/distributions/distribution-universal/target/UltiKits-Zero-${VERSION}.jar" "$WORK/server/plugins/"
+cp "$ROOT/distribution/universal/target/UltiKits-Zero-${VERSION}.jar" "$WORK/server/plugins/"
 cp "$ROOT/examples/zero-demo/target/zero-demo-${VERSION}.jar" "$WORK/server/plugins/"
 printf 'eula=true\n' > "$WORK/server/eula.txt"
 cat > "$WORK/server/server.properties" <<'PROPS'

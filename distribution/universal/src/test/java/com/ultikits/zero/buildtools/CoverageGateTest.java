@@ -33,7 +33,7 @@ class CoverageGateTest {
         long covered = 0;
         List<String> missing = new ArrayList<>();
         for (String module : RepoLayout.MODULE_DIRS) {
-            if (module.startsWith(RepoLayout.DISTRIBUTIONS_DIR + "/")) {
+            if (module.startsWith(RepoLayout.DISTRIBUTION_DIR + "/")) {
                 continue;
             }
             Path report = RepoLayout.moduleDir(module).resolve("target/site/jacoco/jacoco.xml");

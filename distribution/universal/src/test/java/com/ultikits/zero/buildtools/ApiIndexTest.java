@@ -21,8 +21,7 @@ class ApiIndexTest {
         }
         assertThat(committed).as("compatibility/api-index.json").isRegularFile();
         assertThat(Files.readString(committed, StandardCharsets.UTF_8))
-                .as(
-                        "run ./mvnw -pl distributions/distribution-universal -am test -Dzero.api-index.write=true")
+                .as("run ./mvnw -pl distribution/universal -am test -Dzero.api-index.write=true")
                 .isEqualTo(generated);
     }
 

@@ -55,11 +55,11 @@ the parent UltiTools repository, there is no local-only portion of `docs/`.
 | File | Produced by | Committed? |
 | --- | --- | --- |
 | `compatibility/api-index.json` | `ApiIndexTest` with `-Dzero.api-index.write=true` | **yes** |
-| `distributions/distribution-universal/target/structure-report.md` / `.json` | `StructureReportIT` during `verify` | no |
-| `distributions/distribution-universal/target/UltiKits-Zero-<version>.jar` | jar + shade | no |
-| `distributions/distribution-paper/target/UltiKits-Zero-Paper-<version>.jar` | jar + shade | no |
-| `distributions/distribution-folia/target/UltiKits-Zero-Folia-<version>.jar` | jar + shade | no |
-| `distributions/distribution-universal/.flattened-pom.xml` | flatten plugin | no |
+| `distribution/universal/target/structure-report.md` / `.json` | `StructureReportIT` during `verify` | no |
+| `distribution/universal/target/UltiKits-Zero-<version>.jar` | jar + shade | no |
+| `distribution/paper/target/UltiKits-Zero-Paper-<version>.jar` | jar + shade | no |
+| `distribution/folia/target/UltiKits-Zero-Folia-<version>.jar` | jar + shade | no |
+| `distribution/universal/.flattened-pom.xml` | flatten plugin | no |
 
 The deprecation ledger and japicmp reports are release artifacts; `rules.md` records their exact
 status rather than pretending they exist.
