@@ -144,9 +144,11 @@ jobs:
 
       - name: Assert no implementation module reaches bootstrap
         run: |
-          ./mvnw -B -ntp -pl bootstrap dependency:tree -Dscope=compile > bootstrap-tree.txt
-          if grep -qE 'com\.ultikits:(data|bukkit|paper|folia)' bootstrap-tree.txt; then
-            cat bootstrap-tree.txt
+          ./mvnw -B -ntp -pl bootstrap -am dependency:tree -Dscope=compile \
+            -DoutputFile=bootstrap-tree.txt
+          if grep -qE 'com\.ultikits:(data|bukkit|paper|folia):.*:(compile|runtime)' \
+              bootstrap/bootstrap-tree.txt; then
+            cat bootstrap/bootstrap-tree.txt
             echo 'bootstrap must not depend on a data or platform implementation module.' >&2
             exit 1
           fi
