@@ -108,7 +108,7 @@ ci: cache the Maven repository by POM hash
 
 ## 5. Pull request requirements
 
-Fill in [`.github/pull_request_template.md`](.github/pull_request_template.md). In particular:
+Fill in the pull-request template GitHub loads for this repository (the organization default). In particular:
 
 - state the layer and slice of the change;
 - list any new public type (include its API index entry);

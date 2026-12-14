@@ -65,7 +65,8 @@ class DependencyPolicyTest {
                     "io.papermc.paper:paper-api:provided",
                     "org.jetbrains:annotations:provided",
                     "org.junit.jupiter:junit-jupiter:test",
-                    "org.assertj:assertj-core:test");
+                    "org.assertj:assertj-core:test",
+                    "org.mockbukkit.mockbukkit:mockbukkit-v26.3:test");
 
     private static final Set<String> PAPER_DEPENDENCIES =
             Set.of(
