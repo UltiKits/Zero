@@ -42,3 +42,6 @@ run/
 .claude/
 .planning/
 .gsd/
+
+# Node documentation site caches (the site lives in website/)
+.pnpm-store/

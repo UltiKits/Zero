@@ -1,0 +1,203 @@
+---
+title: "Runtime"
+description: "Components, lifecycle callbacks, the scheduler, tasks and diagnostics."
+---
+
+The runtime slice owns the container-facing types a plugin can use: scheduling, lifecycle
+annotations, diagnostics and the error model. The container itself is a mechanism; its public
+surface is small on purpose.
+
+## Scheduling
+
+### `Scheduler`
+
+| Method | Thread | Repeats |
+| --- | --- | --- |
+| `sync(Runnable)` | global | no |
+| `runLater(Ticks delay, Runnable)` | global | no |
+| `runRepeating(Ticks delay, Ticks period, Consumer<TaskHandle>)` | global | yes |
+| `runAsync(Runnable)` | async | no |
+| `runAsyncRepeating(Ticks delay, Ticks period, Consumer<TaskHandle>)` | async | yes |
+
+Each method returns a `TaskHandle` from `kernel.runtime.spi`. A repeating action receives its
+own handle so it can stop itself. The period must be positive. The built-in scheduler cancels
+outstanding tasks when Zero closes. On [Folia](/docs/advanced/folia-and-regions) a global task
+has no implicit player or region ownership.
+
+### `TaskHandle`
+
+| Method | Meaning |
+| --- | --- |
+| `cancel()` | Cancels the task; idempotent. |
+| `isCancelled()` | Current state. |
+
+### `Ticks`
+
+`record Ticks(long value)` — a duration in Minecraft ticks (20 per second).
+
+| Factory | Meaning |
+| --- | --- |
+| `Ticks.of(long)` | Tick count; negative is rejected. |
+| `Ticks.ofSeconds(double)` | Rounded to the nearest tick. |
+| `Ticks.of(Duration)` | Rounded from milliseconds. |
+| `Ticks.zero()` | Zero. |
+| `toDuration()` | Ticks as a `Duration` (50 ms per tick). |
+
+## Temporary listeners
+
+`zero.listener(EventClass)` returns a builder for one scoped listener. `build()` creates a handle
+and `register()` installs it; `listen(handler)` builds and registers in one call.
+
+### `ZeroListener`
+
+| Method | Meaning |
+| --- | --- |
+| `register()` | Install the listener; global thread only, idempotent. |
+| `unregister()` | Remove it and cancel a pending expiry; idempotent, any thread. |
+| `isRegistered()` | Current state. |
+
+`Zero.close()` unregisters every listener that is still registered. A filter or handler that throws
+is logged and ignored, and the listener stays registered.
+
+### `ZeroListener.Builder`
+
+| Method | Default | Meaning |
+| --- | --- | --- |
+| `filter(Predicate<E>)` | accept all | Runs before the handler; `false` keeps the listener registered. |
+| `priority(EventPriority)` | `NORMAL` | Server registration priority. |
+| `ignoreCancelled(boolean)` | `false` | Skip an already cancelled event; it does not count as handled. |
+| `expiresAfter(Ticks)` | none | Remove the listener when the deadline passes; the countdown starts at `register()`. |
+| `eventHandler(EventHandler<E>)` | required | Called for each matching event. |
+| `build()` | — | Create the handle; a missing handler is an `IllegalStateException`. |
+| `listen(EventHandler<E>)` | — | Set the handler, build and register; returns the handle. |
+
+### `ZeroListener.EventHandler`
+
+`boolean handle(E event)` — return `true` to unregister after this event, `false` to keep listening.
+
+### `ListenerRegistrar`
+
+The platform port behind the builder. `Platform#listenerRegistrar()` returns it. A custom platform
+implements `register(...)` and returns a `Registration` whose `unregister()` removes exactly that
+registration.
+
+| Method | Thread | Meaning |
+| --- | --- | --- |
+| `register(Class, EventPriority, boolean, Consumer)` | global | Register one executor for one event type. |
+| `Registration.unregister()` | caller | Remove that registration; idempotent. |
+
+`register()` is global (`ZERO-5001` off-thread), `unregister()` and `isRegistered()` are
+caller-safe, and the filter and handler run on the event thread.
+
+## Lifecycle annotations
+
+| Annotation | Target | Meaning |
+| --- | --- | --- |
+| `@Component` | type | A container-managed singleton. |
+| `@Service` | type | Alias of `@Component` for a domain service. |
+| `@Autowired` | constructor, field, method, parameter | Selects an injection point. The container honors `required = false` for fields. |
+| `@Name("bean")` | type, field, parameter, method | Names a bean or selects a named one. |
+| `@Priority(n)` | type | Highest priority wins; ties are rejected. |
+| `@PostConstruct` | no-argument method | Runs once after injection. |
+| `@PreDestroy` | no-argument method | Runs once at close, in reverse component order. |
+| `@PlayerCache` | field | Removes a quitting player's entry; supports `Map<UUID,?>`, `Set<UUID>`, `Map<?,UUID>`. |
+| `@Scheduled` | no-argument method | Schedules the method on the runtime scheduler. |
+
+### `@Scheduled`
+
+| Element | Default | Meaning |
+| --- | --- | --- |
+| `delay` | `0` | Initial delay in ticks (literal). |
+| `period` | `0` | Period in ticks (literal); exactly one of `period`/`periodKey`. |
+| `periodKey` | `""` | Provider key registered through `ZeroBuilder.scheduleTicks`. |
+| `delayKey` | `""` | Provider key for the initial delay. |
+| `async` | `false` | Run on an async thread instead of the global thread. |
+
+Exactly one of `period`/`periodKey` is required, and `delay`/`delayKey` cannot both be set. The
+method must be no-argument and lives on a component; private methods are accepted, static methods
+are not a component contract. A key-bound task is restarted by `Zero.reload()` with fresh timing; a
+provider failure keeps the previous schedule.
+
+## Diagnostics
+
+### `Diagnostic`
+
+`record Diagnostic(ErrorCode code, String location, String message)`.
+
+| Member | Meaning |
+| --- | --- |
+| `code()` | The stable code. |
+| `location()` | The declaration or call site. |
+| `message()` | Human-readable detail. |
+| `format()` | `CODE location: message`. |
+
+### `Diagnostics`
+
+A collector used during validation.
+
+| Method | Meaning |
+| --- | --- |
+| `add(ErrorCode, location, message)` / `add(Diagnostic)` | Records a problem. |
+| `hasErrors()` / `count()` / `all()` | Inspection. |
+| `throwIfAny()` | Throws one aggregated `ZeroException`. |
+| `summary()` | `N declaration error(s)`. |
+
+### `ErrorCode`
+
+An immutable code and summary. The constants cover the catalog (`DECLARATION_FAILED`,
+`DUPLICATE_ROUTE`, `DATA_CORRUPT`, `CONTAINER_INVALID_PLAYER_CACHE`, `LIFECYCLE_OFF_THREAD`, …). Use
+the [error catalog](../development/error-codes.md) to look up triggers and fixes.
+`code()` returns the identifier, `summary()` a short explanation and `tag()` the identifier in brackets.
+
+### `ZeroException`
+
+Framework diagnostics and lifecycle failures use this exception. Invalid builder arguments
+can throw standard Java exceptions such as `IllegalArgumentException` instead.
+
+| Member | Meaning |
+| --- | --- |
+| `code()` | The supplied code for a direct exception, or the first diagnostic code for a nonempty aggregate. |
+| `diagnostics()` | The aggregated diagnostics for a declaration failure; empty otherwise. |
+
+## Runtime backend and affinity
+
+### `Affinity`
+
+`GLOBAL` (server main/global region thread), `ASYNC` (asynchronous thread) and `CALLER` (any thread,
+pure values). See [runtime and threading](/docs/core-concepts/runtime-and-threading).
+
+### `RuntimeBackend`
+
+`com.ultikits.zero.kernel.runtime.spi.RuntimeBackend` is the platform port for scheduling, listener
+registration and logging.
+
+| Method | Meaning |
+| --- | --- |
+| `logger()` | Plugin-scoped logger; any thread. |
+| `isGlobalThread()` | Whether the caller is on the global thread. |
+| `schedule(delayTicks, periodTicks, async, action)` | The primitive behind `Scheduler`; non-positive period means one run. |
+| `registerListener(Object)` / `unregisterListener(Object)` | Listener registration; `GLOBAL`. |
+
+## Reload
+
+`ReloadReport` is a record:
+
+```java
+public record ReloadReport(int configs, int messageEntries, List<Diagnostic> failures) {
+    public boolean successful() { return failures.isEmpty(); }
+}
+```
+
+`zero.reload()` reloads catalogs and every bound configuration, restarts key-bound schedules and
+returns the report. A validation failure preserves the previous values. A throwing
+`onReload` hook reports failure after the new values are installed. The report counts successful
+config reloads and currently loaded catalog entries. `failures()` includes model and schedule
+errors. Catalog warnings are logged separately.
+
+`Scheduler` remains the global/async fire-and-forget surface. For explicit region and entity work
+and for result chains that return to a player's context, see
+[execution contexts](./execution.mdx).
+
+[Schedule work and manage player state](/docs/guides/scheduling) · [API reference](./index.mdx)
+
+<include cwd>content/generated-assets/api-catalog/en/runtime.md</include>

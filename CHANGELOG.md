@@ -1,8 +1,204 @@
 # Changelog
 
-All notable changes to this project are documented here. The format follows
-[Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
-[Semantic Versioning](https://semver.org/). `0.x` is experimental; see `COMPATIBILITY.md`.
+This log follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
+The [compatibility policy](COMPATIBILITY.md) describes the experimental 0.x API.
+See [release notes](website/content/docs/en/development/releases/index.md) for upgrade steps.
+
+## Unreleased
+
+### Added
+
+- `Zero.listener(Class)`: builds a temporary listener for one Bukkit event, with `filter`,
+  `priority`, `ignoreCancelled`, `expiresAfter(Ticks)`, `eventHandler` and a `listen(...)`
+  shortcut. The handler returns `true` to unregister after the event; the same handle can be
+  registered again after removal.
+- `api.runtime.listener.ZeroListener` and `api.runtime.spi.ListenerRegistrar`: the handle/contract
+  and the new platform registration port. The owning `Zero` instance tracks every temporary
+  listener and unregisters what is still registered when it closes.
+- `Platform.listenerRegistrar()`: the ninth platform port, implemented by the Paper and Folia
+  platforms with one marker listener per registration. A custom platform must implement it.
+- `Zero.executors()`: an `ExecutionService` with explicit `global()`, `async()`, `region(...)` and
+  `entity(...)` contexts. `Executor.execute` always queues on the target context, `executeLater`
+  adds a tick delay and `submit(Supplier)` returns a non-blocking `Execution`; `then`, `thenOn` and
+  `onError` keep callback contexts explicit. Region work uses the Paper-provided Folia
+  `RegionScheduler`/`EntityScheduler` on both Paper and Folia.
+- `Handle#execute(Runnable)`: resolves a player or entity handle on the global thread and queues the
+  action on the owning entity context.
+- `ZERO-5006` for a region world that is no longer loaded and for execution supplier/callback
+  failures; close-after-use keeps `ZERO-5002`.
+- Two controlled platform types, `org.bukkit.event.Event` and `org.bukkit.event.EventPriority`,
+  enter the signature allowlist (ADR-0020). ADR-0021 adds no platform types. The public surface is
+  95 of the 100 allowed types.
+- ADR-0020 and ADR-0021, a temporary-listener section and an execution-context section in the
+  compatibility policy, the scheduling, threading and Folia guides, the API reference, cookbook
+  recipes, the UltiTools migration table and `0.9.0` addition notes.
+
+### Changed
+
+- **One Paper-family artifact.** The `folia` module merges into `paper`; `UltiKits-Zero` and
+  `UltiKits-Zero-Folia` are gone and `UltiKits-Zero-Paper` serves both servers with runtime backend
+  detection. `ZeroPlugin` moves to `com.ultikits.zero.platform.paper` and declares its own platform;
+  `PaperPlatform`/`FoliaPlatform` become factory classes and `UniversalPlatform` is removed
+  (ADR-0022). The repository gates move to the non-published `qa` module.
+- A temporary listener registers on the global thread only (`ZERO-5001`) and refuses use after
+  `Zero.close()` (`ZERO-5002`). A filter or handler that throws is logged and ignored; the
+  registration is kept and other listeners still run.
+- `Platform#execution()` is a required factory; the shipped Paper and Folia platforms return the
+  shared `BukkitExecutionService`. `Scheduler` keeps its global/async behaviour unchanged.
+- Region and entity affinity is explicit. `global()` is the Paper main thread or the Folia global
+  region thread and does not own arbitrary regions; `region(location)` is fixed to its chunk;
+  `entity(entity)` follows teleports and retires on removal. There is no `main()` alias, no blocking
+  `join()`, no inline execution when `isCurrent()` is true and no automatic ownership inference.
+- `ZeroRuntime` creates the execution service on first use and registers it as an injectable
+  supplier; `Zero.close()` cancels its tasks through the platform.
+
+### Documentation
+
+- Added a runnable HelloZero tutorial, a [project exporter](scripts/quickstart.py) and a CI
+  check that builds the shaded example from the tutorial.
+- Reorganized the English and Chinese entry points, guides, API reference, cookbook, migration
+  steps and [first-run troubleshooting](website/content/docs/en/%28documentation%29/getting-started/troubleshooting.md).
+- Clarified thread ownership, lazy initialization, reload failures and JSON persistence in
+  the reference and Javadoc. The site checks internal anchors and API catalog coverage.
+
+## [0.8.0] - 2026-12-10
+
+The progressive adoption release: an ordinary `JavaPlugin` can start with one declaration, expand to
+a package scan and later switch to `ZeroPlugin` without rewriting the plugin. Activation is opt-in
+per declaration and lazy per slice. This is an additive release; no public type or method was removed
+or changed.
+
+### Added
+
+- `Zero.builder(JavaPlugin)`: resolves the `PlatformFactory` the plugin implements, so an ordinary
+  `JavaPlugin implements UniversalPlatform/PaperPlatform/FoliaPlatform` can use
+  `Zero.builder(this).command(...).enable()` without passing a `Platform`. The two-argument overload
+  remains for custom platforms and test doubles.
+- `ZeroBuilder.command(Class)`, `component(Class)` and `config(Class<? extends ConfigModel>)`: one
+  explicit declaration each, without a JAR scan. The class is validated, constructed by the
+  container, injected and closed exactly like a scanned class. Explicit and scanned declarations are
+  merged by class name, so adding `scan(...)` later installs each class once.
+- Lazy slice activation: `messages`, `itemRenderer`, `selection`, `ui`, `dataStore` and the root
+  signal scope are created on first use or first component injection. A messages-only plugin no
+  longer opens the data store or registers a UI listener; a signals-only plugin does not load the
+  catalog, data or UI.
+- `Container.registerSupplier(Class, Supplier)`: the composition root registers lazy external beans;
+  the supplier is evaluated once, on the first injection point that requests it. The kernel test lane
+  covers evaluation-on-demand, null/type failures and unresolved suppliers.
+- `Zero.config(T)` binds an undiscovered `@ConfigFile` model on demand and adds it to
+  `Zero.reload()`.
+- `ProgressiveAdoptionTest` (MockBukkit) and `examples/zero-plain`: the plain-`JavaPlugin` entry, the
+  per-slice counters, explicit declarations, dedupe, on-demand config, off-thread first use and
+  rollback of a partially created service graph.
+- ADR-0019 (progressive adoption); the docs page "Adopt it incrementally"; the plain-`JavaPlugin`
+  sample in the cookbook. The public-type budget stays at 90 of the 100 allowed types.
+
+### Changed
+
+- `ZeroBuilder.scan(...)` is optional. `enable()` with no scan and no declaration is valid and starts
+  an idle instance; the `IllegalStateException("...scan(packagePrefix) is required")` error is gone.
+- `Platform` factory timing: `runtime()`/`scheduler()` are still called while the runtime is
+  constructed; the other factories are called when the composition root first needs the port. UI,
+  data and on-demand configuration creation happen on the global thread.
+- `ZeroRuntime` is split into `ZeroDeclarations`, `ZeroServices` and the orchestration root so the
+  600-line source budget stays green; the close order (ledger, components, signals, data, platform)
+  is unchanged.
+- The first call that creates the UI or the data store must run on the global thread (`ZERO-5001`);
+  `messages()`, `items()`, `selection()` and `signals()` may initialize on the caller's thread. Once
+  close starts, a not-yet-created closeable service fails with `ZERO-5002` instead of leaking.
+- `docs/error-codes/README.md`, `COMPATIBILITY.md` §2.7, `docs/quickstart.md`, the site pages and the
+  ADR index describe the progressive path; `ZeroPlugin` behaviour is unchanged.
+
+### Removed
+
+- The `ZeroBuilder.enable()` precondition that required at least one `scan(...)` prefix. No API was
+  removed; existing `Zero.builder(plugin, platform).scan(...)` call sites are unchanged.
+
+## [0.7.0] - 2026-12-10
+
+The reactive state release: a scope-owned signal graph sits on top of the container and fills the
+state gap the container deliberately leaves open. Existing slice behaviour is unchanged; this is an
+additive API release.
+
+### Added
+
+- The signal API (`com.ultikits.zero.api.runtime.signal`): `SignalScope`, `Signal`,
+  `ReadOnlySignal`, `Ref`, `Subscription`, `AsyncSignal` and `AsyncValue`. The root scope is
+  created by the composition root, obtained from `Zero.signals()` and injected into components.
+- Writable state with configurable equality, lazy memoized `computed` values, dependency tracking,
+  `effect` subscriptions with cleanups, `batch` coalescing and child scopes through `fork()`. A
+  child scope may derive from an ancestor signal, which keeps per-player state concise; a dependency on a sibling,
+  descendant or unrelated graph is rejected with `ZERO-4201`.
+- `AsyncSignal` with `AsyncValue.Loading`/`Data`/`Error`: the loader runs on the scheduler's
+  asynchronous lane, the result is delivered on the global thread, and `refresh()` supersedes an
+  in-flight load while keeping the previous value.
+- `SignalScope` is `AutoCloseable` and can be used in try-with-resources; `closeWithFailures()`
+  returns the cleanup list while `close()` reports each failure with `ZERO-4207`. Child scopes can
+  be named with `fork("cart")`, and failure messages carry the scope path.
+- `ConfigModel.onBound()` runs once after the initial bind with the file values installed, so a
+  configuration-driven signal is correct at activation; `onReload()` keeps its reload semantics.
+- `@PlayerCache` closes removed map values or keys that implement `AutoCloseable`, so a
+  `Map<UUID, SignalScope>` (or a map of `AutoCloseable` session records) releases per-player scopes
+  without a hand-written quit listener; a failing close logs `ZERO-4105`.
+- Disposal ordering for scopes: children first, then nodes in reverse creation order, then close
+  callbacks; `Zero.close()` disposes the root scope after the container's `@PreDestroy` callbacks.
+- Error codes `ZERO-4201`–`ZERO-4207` for invalid dependencies, off-thread access, use after
+  disposal, illegal operations, effect and cleanup failures, unsettled updates and disposal
+  failures; the catalog gains the `42xx` reactive-state sub-segment.
+- ADR-0018 (signal API); the public-type budget moves from 83 to 90 of the 100 allowed types.
+
+### Changed
+
+- The composition root registers `SignalScope` as a component singleton, so `@Autowired`
+  constructors receive the root scope like any other service.
+- `docs/quickstart.md`, `docs/cookbook.md`, `COMPATIBILITY.md` and the example plugin document and
+  exercise the new API.
+
+No public type or method was removed or changed in `0.7.0`.
+
+## [0.6.0] - 2026-12-09
+
+The entry and selection release: a plugin class declares its platform by implementing the
+artifact's entry interface, the convenience base class scans the plugin main class package by
+default, and `zero.selection()` exposes live player, entity and chunk queries. This is a breaking
+entry change plus a new runtime API; existing slice behaviour is unchanged.
+
+### Added
+
+- `PlatformFactory` (`com.ultikits.zero.api.entry`): a plugin-carried factory that `ZeroPlugin`
+  resolves, so a plugin class can declare `implements UniversalPlatform` instead of overriding
+  `platform()`.
+- The selection API (`com.ultikits.zero.api.runtime.selection`): `SelectionService`,
+  `Selection`/`LiveSelection`/`SnapshotSelection`/`SingleSelection`,
+  `PlayerHandle`/`EntityHandle`/`ReadOnlyProperty`/`NumericProperty`, with deterministic ordering and
+  live/snapshot semantics; obtained from `Zero.selection()` or by injection, with
+  `Platform#selection()` supplying the platform implementation. Off-thread live access fails with
+  `ZERO-5005`.
+- `UniversalPlatform`, `PaperPlatform` and `FoliaPlatform` are now plugin entry interfaces with a
+  default `create()`; `PaperPlatform.create(JavaPlugin, RuntimeBackend)` replaces the two-argument
+  constructor for integrators.
+- ADR-0015 (platform entry interfaces) and ADR-0016 (`ZeroPlugin` default scan); the public-type
+  budget moves from 72 to 73.
+- ADR-0017 (selection API): `org.bukkit.entity.EntityType` and `org.bukkit.Chunk` join the controlled
+  platform types; the public-type budget moves from 73 to 83.
+
+### Changed
+
+- `ZeroPlugin` scans the plugin main class package for `@Component`, `@Command` and `@ConfigFile`
+  by default; `configure(ZeroBuilder)` is now optional and additive, and the catalog/data/locale
+  defaults are unchanged.
+- `ZeroPlugin.platform()` is a concrete method that resolves the implemented entry interface; a
+  subclass that implements neither an entry nor an override fails `onEnable` with a clear
+  `IllegalStateException` instead of a compile error.
+- `Platform` gains `selection()`; a custom platform implementation must implement it, and the three
+  published platforms already do.
+- Quickstart, README, migration guide, compatibility/deprecation ledgers and the example plugins use
+  the `implements XxxPlatform` shape.
+
+### Removed
+
+- The public `PaperPlatform(JavaPlugin)` / `PaperPlatform(JavaPlugin, RuntimeBackend)` and
+  `FoliaPlatform(JavaPlugin)` constructors; use the entry interface or its static factories.
 
 ## [0.5.0] - 2026-12-09
 

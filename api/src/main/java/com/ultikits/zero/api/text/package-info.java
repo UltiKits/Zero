@@ -3,7 +3,8 @@
  *
  * <p>Audience: plugin authors.
  *
- * <p>Lifecycle: bound at ACTIVATE; catalogs reload explicitly.
+ * <p>Lifecycle: the first request for the facade loads catalogs. Reload them explicitly through
+ * {@code Messages.reload()} or {@code Zero.reload()}.
  *
  * <p>Thread affinity: CALLER for rendering; GLOBAL for audience delivery.
  *

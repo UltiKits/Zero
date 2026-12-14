@@ -24,6 +24,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
 /**
@@ -56,7 +57,25 @@ public final class Container {
             throw new IllegalArgumentException(
                     type.getName() + " is not compatible with " + instance);
         }
-        externalBeans.add(new ExternalBean(type, instance));
+        externalBeans.add(new ExternalBean(type, () -> instance));
+    }
+
+    /**
+     * Registers a supplier for an object owned by the composition root. The supplier is evaluated
+     * at most once, on the first injection point that requests {@code type}; a service the plugin
+     * never asks for is never created. The supplier must return a non-null instance assignable to
+     * {@code type}.
+     *
+     * <p>Resolution is single-threaded by contract: the composition root resolves on the global
+     * thread. The supplier may throw; the failure is reported at the injection point.
+     *
+     * @param type the declared type used to match injection points
+     * @param supplier the factory, called at most once on first resolution
+     */
+    public void registerSupplier(Class<?> type, Supplier<?> supplier) {
+        Objects.requireNonNull(type, "type");
+        Objects.requireNonNull(supplier, "supplier");
+        externalBeans.add(new ExternalBean(type, supplier));
     }
 
     public void instantiateComponents() {
@@ -375,7 +394,11 @@ public final class Container {
                         .toList();
         List<ExternalBean> externalCandidates =
                 externalBeans.stream()
-                        .filter(bean -> requested.isInstance(bean.instance()))
+                        .filter(
+                                bean ->
+                                        requested.isAssignableFrom(bean.type)
+                                                || (bean.resolved
+                                                        && requested.isInstance(bean.instance)))
                         .toList();
 
         if (candidates.isEmpty() && externalCandidates.isEmpty()) {
@@ -391,16 +414,16 @@ public final class Container {
             throw fail(
                     ErrorCode.CONTAINER_AMBIGUOUS_IMPLEMENTATION,
                     location,
-                    "both a component and a registered singleton match " + requested.getName());
+                    "both a component and a registered external bean match " + requested.getName());
         }
         if (externalCandidates.size() > 1) {
             throw fail(
                     ErrorCode.CONTAINER_AMBIGUOUS_IMPLEMENTATION,
                     location,
-                    "several registered singletons match " + requested.getName());
+                    "several registered external beans match " + requested.getName());
         }
         if (!externalCandidates.isEmpty()) {
-            return externalCandidates.get(0).instance();
+            return resolveExternal(externalCandidates.get(0), location);
         }
         if (candidates.size() == 1) {
             return resolveDefinition(candidates.get(0), location);
@@ -423,6 +446,31 @@ public final class Container {
                             + "; add @Name or @Priority");
         }
         return resolveDefinition(best.get(0), location);
+    }
+
+    private Object resolveExternal(ExternalBean bean, String location) {
+        if (bean.resolved) {
+            return bean.instance;
+        }
+        Object value = bean.supplier.get();
+        if (value == null) {
+            throw fail(
+                    ErrorCode.CONTAINER_INVALID_COMPONENT,
+                    location,
+                    "the registered supplier for " + bean.type.getName() + " returned null");
+        }
+        if (!bean.type.isInstance(value)) {
+            throw fail(
+                    ErrorCode.CONTAINER_INVALID_COMPONENT,
+                    location,
+                    "the registered supplier for "
+                            + bean.type.getName()
+                            + " returned "
+                            + value.getClass().getName());
+        }
+        bean.instance = value;
+        bean.resolved = true;
+        return value;
     }
 
     private static String beanName(Class<?> type) {
@@ -493,7 +541,18 @@ public final class Container {
         }
     }
 
-    private record ExternalBean(Class<?> type, Object instance) {}
+    private static final class ExternalBean {
+
+        private final Class<?> type;
+        private final Supplier<?> supplier;
+        private Object instance;
+        private boolean resolved;
+
+        private ExternalBean(Class<?> type, Supplier<?> supplier) {
+            this.type = type;
+            this.supplier = supplier;
+        }
+    }
 
     /** A cleanup failure that did not prevent the remaining components from closing. */
     public record Failure(String location, Throwable cause) {}

@@ -1,0 +1,159 @@
+---
+title: "UI"
+description: "Menus, paginated menus, buttons, forms, notices, confirmations and the UI service."
+---
+
+The UI slice covers chest menus, paginated lists, Paper dialogs and typed forms. `UiService` is the
+facade; `Menu`, `PagedMenu`, `Notice`, `Confirm` and `Form` are values you build; `UiBackend` is the
+platform seam.
+
+## `UiService`
+
+| Method | Meaning |
+| --- | --- |
+| `open(Player, Menu)` | Opens a menu or refreshes the player's session. |
+| `update(Player, Menu)` | Re-renders the open menu in place when the row count is unchanged; otherwise reopens it. The title cannot change in place. |
+| `close(Player)` | Closes the current menu. |
+| `isOpen(Player)` | Whether this service has a session for the player. |
+| `current(Player)` | `Optional<Menu>` for the latest menu held by this backend. |
+| `notice(Player, Notice)` | Shows a dialog notice. |
+| `confirm(Player, Confirm)` | Shows a confirmation dialog. |
+| `form(Player, Form)` | Shows a typed form dialog. |
+
+`UiService` is `GLOBAL`: open, update and close run on the server thread. Obtain the instance through
+`zero.ui()` or inject it.
+
+## `Menu`
+
+```java
+Menu menu = Menu.builder(Text.parsed("<dark_gray>Shop"), 3)
+        .button(13, Button.of(Items.builder(Material.EMERALD)
+                        .name(Text.parsed("<green>Buy")).build(),
+                p -> shops.buy(p, Material.DIAMOND, 1)))
+        .fill(Items.builder(Material.GRAY_STAINED_GLASS_PANE).build())
+        .build();
+
+zero.ui().open(player, menu);
+```
+
+| Member | Meaning |
+| --- | --- |
+| `builder(Text title, int rows)` | Rows 1–6; the size is `rows * 9`. |
+| `title()` / `rows()` / `size()` | Menu metadata. |
+| `button(slot)` / `buttons()` | Lookup. |
+| `onClose()` | The close action, if any. |
+| `Builder.button(slot, Button)` | Slot 0…rows*9-1; a later button at the same slot replaces the earlier one. |
+| `Builder.button(row, column, Button)` | Zero-based row (0…rows-1) and column (0…8). |
+| `Builder.button(row, column, ItemSpec, Consumer<Player>)` | Zero-based shortcut for an icon and action. |
+| `Builder.fill(ItemSpec)` / `fillBorder(ItemSpec)` | Fill unused slots at `build()` with inert buttons; an explicit button always wins. |
+| `Builder.onClose(Consumer<Player>)` | Runs once when the player closes, quits or the plugin closes it. |
+| `Builder.build()` | Freezes the menu. |
+
+The built-in backend suppresses `onClose` during both kinds of `update`, including a size change
+that reopens the inventory. Shutdown drops sessions without notifying their hooks.
+
+## `Button`
+
+| Factory | Behavior |
+| --- | --- |
+| `Button.of(ItemSpec, Consumer<Player>)` | Cancels the click, closes the menu, then runs the action. |
+| `Button.of(ItemSpec, BiConsumer<Player, ClickKind>)` | Same, with the click kind. |
+| `Button.refresh(ItemSpec, Consumer<Player>)` | Keeps the menu open while the action runs; use it when the action calls `UiService.update`. |
+| `Button.refresh(ItemSpec, BiConsumer<Player, ClickKind>)` | Same, with the click kind. |
+
+| Member | Meaning |
+| --- | --- |
+| `icon()` | The rendered item spec. |
+| `keepsOpen()` | Whether the action runs while the menu stays open. Call `update` to refresh its contents. |
+| `click(Player, ClickKind)` | Runs the action; called by the backend. |
+
+`ClickKind`: `LEFT`, `RIGHT`, `SHIFT_LEFT`, `SHIFT_RIGHT`, `MIDDLE`, `DOUBLE_CLICK`, `OTHER`.
+
+## `PagedMenu`
+
+```java
+PagedMenu<Kit> kits = PagedMenu.builder(Text.parsed("<dark_gray>Kits"), 6, kitList)
+        .icon(kit -> Items.builder(kit.icon()).name(Text.plain(kit.name())).build())
+        .onSelect((p, kit) -> give(p, kit))
+        .build();
+kits.open(zero.ui(), player, 0);
+```
+
+| Member | Meaning |
+| --- | --- |
+| `builder(Text, rows, List<T>)` | Rows 2–6; the first `rows - 1` rows hold entries; the last row holds navigation. |
+| `pages()` / `pageSize()` | Page count and entries per page. |
+| `view(page, UiService)` | A menu view of one page. |
+| `open(UiService, Player, page)` | Opens a page; the page is clamped. |
+| `Builder.icon(Function<T, ItemSpec>)` | Required entry renderer. |
+| `Builder.onSelect(BiConsumer<Player, T>)` | Entry click. |
+| `Builder.previous(slot, ItemSpec)` / `next(slot, ItemSpec)` | Override navigation slots. Choose two distinct slots in the final row. |
+| `Builder.onClose(Consumer<Player>)` | Close hook. |
+
+An empty list still yields one empty page. Navigation updates in place.
+
+## `Notice` and `Confirm`
+
+```java
+zero.ui().notice(player, new Notice(Text.parsed("<green>Saved.")));
+```
+
+`Notice(Text text)` is a record with `plain(String)` as a convenience.
+
+```java
+Confirm confirm = Confirm.builder(Text.plain("Teleport?"), Text.plain("This costs 10 coins."))
+        .labels(Text.plain("Teleport"), Text.plain("Cancel"))
+        .onConfirm(p -> teleport(p))
+        .onCancel(p -> {})
+        .build();
+zero.ui().confirm(player, confirm);
+```
+
+| Member | Meaning |
+| --- | --- |
+| `title()` / `body()` | Dialog content. |
+| `confirmLabel()` / `cancelLabel()` | Button labels; default "Confirm"/"Cancel". |
+| `onConfirm()` / `onCancel()` | Callbacks. |
+
+## `Form`
+
+```java
+Form.builder(Text.plain("Configure"))
+        .text("name", Text.plain("Name"), true)
+        .toggle("enabled", Text.plain("Enabled"), true)
+        .number("amount", Text.plain("Amount"), 1, 64, 1, 8)
+        .choice("mode", Text.plain("Mode"), List.of(new Form.Option("a", Text.plain("A"))), "a")
+        .onSubmit(answers -> { /* values arrive as strings */ })
+        .build();
+```
+
+Builder methods: `text(key, label, required[, initial])`, `toggle(key, label, initial)`,
+`number(key, label, min, max, step, initial)`, `choice(key, label, options, initial)`,
+`onSubmit(Consumer<Map<String, String>>)` and `onCancel(Consumer<Player>)`.
+
+Answers arrive as strings: a toggle is `"true"`/`"false"`, a number is its decimal text, a choice is
+the option id. A blank required field re-prompts.
+A form needs at least one field and unique field keys. Number fields require `min < max`, a positive step and an initial value
+in range. Choices require at least one option, unique IDs and a valid initial ID. `onCancel` runs when the
+cancel button is pressed.
+
+## `UiBackend`
+
+`com.ultikits.zero.api.ui.spi.UiBackend` is the platform port.
+
+| Method | Meaning |
+| --- | --- |
+| `open(Player, Menu)` | Open or refresh. |
+| `update(Player, Menu)` | In-place refresh; default closes and reopens. |
+| `close(Player)` | Close the session. |
+| `notice` / `confirm` / `form` | Dialog rendering. |
+| `isOpen(Player)` / `current(Player)` | Session inspection. |
+| `shutdown()` | Release sessions at close. |
+
+Clicks are cancelled by the backend, sessions are removed when a player quits, and forms collect
+required fields before submission. The Paper adapter renders dialogs through the Paper dialog API;
+a test platform can render them as fake sessions.
+
+[Build menus and dialogs](/docs/guides/menus-and-dialogs) · [API reference](./index.mdx)
+
+<include cwd>content/generated-assets/api-catalog/en/ui.md</include>

@@ -1,0 +1,19 @@
+{
+  "title": "API Reference",
+  "description": "Public types, signatures and links to source.",
+  "root": true,
+  "pagesIndex": "index",
+  "pages": [
+    "entry",
+    "commands",
+    "configuration",
+    "messages",
+    "items",
+    "data",
+    "ui",
+    "runtime",
+    "execution",
+    "signals",
+    "selection"
+  ]
+}

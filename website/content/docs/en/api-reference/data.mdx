@@ -1,0 +1,141 @@
+---
+title: "Data"
+description: "Entities, tables, repositories, queries and the asynchronous store."
+---
+
+The JSON backend stores one in-memory table per entity class. Use `zero.data(Order.class)`
+or inject a `DataStore` and call `store.repository(Order.class)`. Repository calls,
+including queries, run on the global thread. Opening a table loads its file synchronously.
+Ordinary saves update memory and schedule disk writes.
+
+```java
+@Table("orders")
+public final class Order extends Entity<String> {
+    @Column("player_id") private String playerId;
+    @Column("item")      private String item;
+    @Column("amount")    private int amount;
+
+    public Order() {}
+}
+```
+
+## `Entity`
+
+`com.ultikits.zero.kernel.data.Entity<ID>` — the base class.
+
+| Member | Returns | Meaning |
+| --- | --- | --- |
+| `id()` | `ID` | The identifier; `String` (UUID) or `Long` (auto-increment). |
+| `id(ID)` | `void` | Assigns an identifier explicitly; `save` keeps it. |
+
+Use a public concrete class with a public no-argument constructor, a `@Table` and an
+`Entity<String>` or `Entity<Long>` identifier. Store columns in non-static, non-transient
+fields. Supported types are `String`, `boolean`, `int`, `long`, `double`, `float`, their
+wrappers, `UUID`, enums and `List`. Use `List<String>` because the JSON adapter stringifies
+elements. Column names match `[A-Za-z0-9_-]+` and cannot be `id`. Validation runs when the
+table opens. Invalid table names use `ZERO-3101`, invalid entity shapes use `ZERO-3105`.
+
+## `@Table` and `@Column`
+
+| Annotation | Element | Default | Meaning |
+| --- | --- | --- | --- |
+| `@Table` | `value` | required | Table name, matching `[a-z0-9_]+`. |
+| `@Column` | `value` | field name | Stored column name. |
+| `@Column` | `key` | `false` | Makes non-null values unique. At most one column may be the key. |
+| `@Column` | `unique` | `false` | Rejects duplicate non-null values on save. Multiple columns may each have this independent constraint. |
+
+Field names are stable API for the on-disk format: renaming a column without a migration reads it as
+absent. On save, a `String` id is generated as a random UUID string when absent; a `Long` id becomes
+the highest existing id + 1.
+
+## `Repository`
+
+`com.ultikits.zero.kernel.data.Repository<T, ID>`.
+
+| Method | Returns | Notes |
+| --- | --- | --- |
+| `find(ID)` | `Optional<T>` | |
+| `findAll()` | `List<T>` | Unmodifiable list of live rows. |
+| `save(T)` | `T` | Assigns an id when absent, enforces unique columns and returns the stored entity. |
+| `delete(ID)` | `boolean` | |
+| `query(Query)` | `List<T>` | Filtering and ordering applied. |
+| `page(Query, int index, int size)` | `Page<T>` | Paging after filtering and ordering. |
+| `page(int index, int size)` | `Page<T>` | All rows. |
+| `count()` / `count(Query)` | `long` | `count(Query)` ignores offset/limit. |
+| `findFirst(Query)` | `Optional<T>` | Returns the first row inside the ordered window. |
+| `exists(ID)` / `exists(Query)` | `boolean` | The query form uses `count` and ignores the window. |
+| `saveAll(Collection<? extends T>)` | `List<T>` | Calls `save` in order. Wrap in a transaction if a later failure should undo earlier saves. |
+| `deleteAll(Query)` / `deleteAll()` | `int` | Returns the removed count. |
+
+Queries and lookups return the stored instances. For changes, build a replacement with the
+same ID and call `save` so indexes and persistence track the update.
+
+## `Query`
+
+Each builder method returns a new query. Filtering precedes ordering, offset and limit.
+
+| Factory / method | Meaning |
+| --- | --- |
+| `Query.all()` | No conditions. |
+| `Query.where(column, value)` / `Query.where(column, Op, value)` | First condition. |
+| `and(column, value)` / `and(column, Op, value)` | Additional condition, ANDed. |
+| `orderBy(column)` / `orderByDesc(column)` / `orderBy(column, ascending)` | Ordering. |
+| `limit(n)` / `offset(n)` | Window after filtering and ordering. |
+| `conditions()`, `orders()`, `offset()`, `limit()` | Accessors. |
+
+`Op` values: `EQUAL`, `NOT_EQUAL`, `GREATER`, `GREATER_OR_EQUAL`, `LESS`, `LESS_OR_EQUAL`, `IN`,
+`LIKE`. The first equality condition uses a lazy in-memory index on its column. A query without
+equality scans the table. `IN` takes a nonempty collection without nulls. `LIKE` is
+case-insensitive and uses `%` for any sequence and `_` for one character.
+
+`limit` and `offset` apply after filtering and ordering. `page` pages inside that window, `count`
+ignores it and `deleteAll(query)` respects it.
+
+## `Page`
+
+`record Page<T>(List<T> content, int index, int size, long total)`.
+
+| Method | Returns |
+| --- | --- |
+| `content()` | Immutable list of the page. |
+| `index()` / `size()` / `total()` | Zero-based position, positive page size and total rows in the query window. |
+| `totalPages()` | At least 1. |
+| `hasNext()` / `hasPrevious()` | Navigation. |
+
+## `DataStore`
+
+`com.ultikits.zero.kernel.data.DataStore` — obtained from `zero.dataStore()`.
+
+| Method | Meaning |
+| --- | --- |
+| `repository(Class<T>)` | Opens and returns a repository; same instance per type. |
+| `transaction()` | Opens a `Transaction` for manual commit/rollback. |
+| `transaction(Consumer<Transaction>)` | Commits when the callback returns, rolls back when it throws. |
+| `transactionReturning(Function<Transaction, R>)` | Transaction with a return value. |
+| `flush()` | Waits up to `dataFlushTimeout` for the writer. Timeout is `ZERO-3104`. |
+| `close()` | Writes all opened tables synchronously without a flush timeout. Leave this to `Zero.close()`. |
+
+`Transaction` exposes `commit()`, `rollback()` and `close()`. A table first opened inside the callback
+joins the same transaction. Closing an unfinished transaction restores the in-memory snapshot.
+Commit finishes the transaction and waits for `flush()`. A failed commit can leave memory
+and files out of sync. See [transactions and recovery](/docs/guides/data).
+
+```java
+zero.dataStore().transaction(tx -> {
+    orders.save(order);
+    wallets.save(wallet);
+});
+```
+
+## Persistence and failure
+
+- Files: `plugins/<Plugin>/data/<table>.json`; format `{ "version": 1, "table": "...", "rows": [...] }`.
+- A corrupt file is renamed `<table>.json.corrupt-<timestamp>`, the table starts empty and reports
+  `ZERO-3102`.
+- Writes force a temporary file to disk and request an atomic rename. Filesystems without atomic moves use ordinary replacement. A write failure reports `ZERO-3103`.
+- A data directory can be opened by one live store; a second one reports `ZERO-3106`.
+- For capacity and schema changes see the [compatibility policy](/docs/advanced/compatibility).
+
+[Save orders and update wallets](/docs/guides/data) · [API reference](./index.mdx)
+
+<include cwd>content/generated-assets/api-catalog/en/data.md</include>

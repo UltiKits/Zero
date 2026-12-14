@@ -1,0 +1,183 @@
+---
+title: "运行时"
+description: "运行时切片提供调度、生命周期注解、诊断、错误码、后端和线程亲和性。"
+---
+
+运行时切片提供插件与容器交互时使用的类型，涵盖调度、生命周期注解、诊断和错误模型。容器负责内部实现，只公开少量必要接口。
+
+## 调度
+
+### `Scheduler`
+
+| 方法 | 执行线程 | 是否重复 |
+| --- | --- | --- |
+| `sync(Runnable)` | 全局线程 | 否 |
+| `runLater(Ticks delay, Runnable)` | 全局线程 | 否 |
+| `runRepeating(Ticks delay, Ticks period, Consumer<TaskHandle>)` | 全局线程 | 是 |
+| `runAsync(Runnable)` | 工作线程 | 否 |
+| `runAsyncRepeating(Ticks delay, Ticks period, Consumer<TaskHandle>)` | 工作线程 | 是 |
+
+所有方法都返回 `kernel.runtime.spi` 中的 `TaskHandle`。重复任务会收到自己的句柄，可以自行停止。周期必须为正。Zero 关闭时，内置调度器会取消尚未完成的任务。在 [Folia](/docs/advanced/folia-and-regions) 上，全局任务不会自动获得玩家或区域的访问权。
+
+### `TaskHandle`
+
+| 方法 | 说明 |
+| --- | --- |
+| `cancel()` | 取消任务。重复调用不会产生额外影响。 |
+| `isCancelled()` | 查看任务是否已取消。 |
+
+### `Ticks`
+
+`record Ticks(long value)` 表示以 Minecraft tick 为单位的时长，按每秒 20 tick 计算。
+
+| 工厂方法 | 说明 |
+| --- | --- |
+| `Ticks.of(long)` | 通过 tick 数创建，拒绝负数。 |
+| `Ticks.ofSeconds(double)` | 将秒数四舍五入到最接近的 tick。 |
+| `Ticks.of(Duration)` | 根据毫秒数换算并四舍五入。 |
+| `Ticks.zero()` | 零 tick。 |
+| `toDuration()` | 返回对应的 `Duration`，每 tick 按 50 毫秒计算。 |
+
+## 临时监听器
+
+`zero.listener(EventClass)` 返回一次性监听器的 builder。`build()` 生成句柄，`register()` 安装；
+`listen(handler)` 一步完成构建与注册。
+
+### `ZeroListener`
+
+| 方法 | 含义 |
+| --- | --- |
+| `register()` | 安装监听器；只允许全局线程，重复调用无效果。 |
+| `unregister()` | 移除监听器并取消待执行的超时；幂等，任意线程。 |
+| `isRegistered()` | 当前状态。 |
+
+`Zero.close()` 会注销仍处于注册状态的监听器。filter 或 handler 抛出的异常会被记录并忽略，
+监听器保持注册。
+
+### `ZeroListener.Builder`
+
+| 方法 | 默认值 | 含义 |
+| --- | --- | --- |
+| `filter(Predicate<E>)` | 全部接受 | 先于 handler 执行；返回 `false` 时保持注册。 |
+| `priority(EventPriority)` | `NORMAL` | 服务器注册优先级。 |
+| `ignoreCancelled(boolean)` | `false` | 跳过已取消事件；被跳过的事件不计为已处理。 |
+| `expiresAfter(Ticks)` | 无 | 到期后移除监听器；从 `register()` 起算。 |
+| `eventHandler(EventHandler<E>)` | 必填 | 每个匹配事件调用一次。 |
+| `build()` | — | 生成句柄；缺少 handler 时抛 `IllegalStateException`。 |
+| `listen(EventHandler<E>)` | — | 设置 handler、构建并注册，返回句柄。 |
+
+### `ZeroListener.EventHandler`
+
+`boolean handle(E event)`：返回 `true` 表示处理完本次事件后注销，返回 `false` 继续监听。
+
+### `ListenerRegistrar`
+
+builder 背后的平台端口，由 `Platform#listenerRegistrar()` 返回。自定义平台实现 `register(...)`，
+并返回一个 `Registration`，其 `unregister()` 只移除该次注册。
+
+| 方法 | 线程 | 含义 |
+| --- | --- | --- |
+| `register(Class, EventPriority, boolean, Consumer)` | 全局 | 为一个事件类型注册一个执行器。 |
+| `Registration.unregister()` | 调用线程 | 移除该次注册；幂等。 |
+
+`register()` 要求全局线程（否则 `ZERO-5001`），`unregister()` 与 `isRegistered()` 可在任意线程调用，
+filter 与 handler 运行在事件线程。
+
+## 生命周期注解
+
+| 注解 | 标注位置 | 说明 |
+| --- | --- | --- |
+| `@Component` | 类型 | 由容器管理的单例。 |
+| `@Service` | 类型 | `@Component` 的别名，用于领域服务。 |
+| `@Autowired` | 构造器、字段、方法、参数 | 选择注入点。容器支持在字段上设置 `required = false`。 |
+| `@Name("bean")` | 类型、字段、参数、方法 | 为 Bean 命名或按名称选择 Bean。 |
+| `@Priority(n)` | 类型 | 选择优先级最高的实现，如果最高优先级并列则拒绝注入。 |
+| `@PostConstruct` | 无参方法 | 注入完成后执行一次。 |
+| `@PreDestroy` | 无参方法 | 关闭时按组件创建顺序的逆序执行一次。 |
+| `@PlayerCache` | 字段 | 移除退出玩家的缓存条目，支持 `Map<UUID,?>`、`Set<UUID>` 和 `Map<?,UUID>`。 |
+| `@Scheduled` | 无参方法 | 通过运行时调度器定时调用该方法。 |
+
+### `@Scheduled`
+
+| 属性 | 默认值 | 说明 |
+| --- | --- | --- |
+| `delay` | `0` | 以 tick 为单位的初始延迟，直接指定数值。 |
+| `period` | `0` | 以 tick 为单位的周期，直接指定数值。`period` 和 `periodKey` 必须二选一。 |
+| `periodKey` | `""` | 通过 `ZeroBuilder.scheduleTicks` 注册的周期提供器键。 |
+| `delayKey` | `""` | 初始延迟提供器键。 |
+| `async` | `false` | 设置为 true 时在异步线程运行，默认在全局线程运行。 |
+
+`period` 和 `periodKey` 必须且只能设置一项。`delay` 和 `delayKey` 不能同时设置。方法必须是组件上的无参实例方法，允许使用私有方法。静态方法不属于组件契约。调用 `Zero.reload()` 后，使用提供器键的任务会按新时间重启。若提供器调用失败，原定时任务继续运行。
+
+## 诊断
+
+### `Diagnostic`
+
+`record Diagnostic(ErrorCode code, String location, String message)`。
+
+| 成员 | 说明 |
+| --- | --- |
+| `code()` | 稳定的错误码。 |
+| `location()` | 声明位置或调用位置。 |
+| `message()` | 便于阅读的详细信息。 |
+| `format()` | 按 `CODE location: message` 格式输出。 |
+
+### `Diagnostics`
+
+用于验证期间收集问题的诊断收集器。
+
+| 方法 | 说明 |
+| --- | --- |
+| `add(ErrorCode, location, message)` / `add(Diagnostic)` | 记录一个问题。 |
+| `hasErrors()` / `count()` / `all()` | 检查是否存在错误，获取错误数量或查看所有诊断项。 |
+| `throwIfAny()` | 如果有错误，抛出一个汇总所有诊断项的 `ZeroException`。 |
+| `summary()` | 返回 `N declaration error(s)`。 |
+
+### `ErrorCode`
+
+错误码和摘要组成不可变的值。常量覆盖整个错误目录，包括 `DECLARATION_FAILED`、`DUPLICATE_ROUTE`、`DATA_CORRUPT`、`CONTAINER_INVALID_PLAYER_CACHE`、`LIFECYCLE_OFF_THREAD` 等。可在[错误码目录](/docs/development/error-codes)中查找触发条件和解决办法。`code()` 返回标识符，`summary()` 返回简短说明，`tag()` 返回用方括号括起的标识符。
+
+### `ZeroException`
+
+框架诊断和生命周期失败使用此异常。如果传给构建器的参数无效，也可能抛出 `IllegalArgumentException` 等标准 Java 异常。
+
+| 成员 | 说明 |
+| --- | --- |
+| `code()` | 直接创建异常时指定的错误码。汇总诊断列表非空时使用第一条诊断的错误码。 |
+| `diagnostics()` | 声明失败时返回汇总的诊断列表，其他情况下返回空列表。 |
+
+## 运行时后端与线程亲和性
+
+### `Affinity`
+
+`GLOBAL` 表示服务器主线程或全局区域线程，`ASYNC` 表示异步线程，`CALLER` 适用于可在任意线程执行的纯值操作。详见[运行时与线程模型](/docs/core-concepts/runtime-and-threading)。
+
+### `RuntimeBackend`
+
+`com.ultikits.zero.kernel.runtime.spi.RuntimeBackend` 是负责调度、监听器注册和日志记录的平台端口。
+
+| 方法 | 说明 |
+| --- | --- |
+| `logger()` | 获取当前插件的日志记录器，可在任意线程调用。 |
+| `isGlobalThread()` | 判断调用者是否在全局线程上。 |
+| `schedule(delayTicks, periodTicks, async, action)` | `Scheduler` 的底层调度操作。周期为零或负数时只执行一次。 |
+| `registerListener(Object)` / `unregisterListener(Object)` | 在 `GLOBAL` 线程注册或注销监听器。 |
+
+## 重载
+
+`ReloadReport` 是一个 Java 记录类。
+
+```java
+public record ReloadReport(int configs, int messageEntries, List<Diagnostic> failures) {
+    public boolean successful() { return failures.isEmpty(); }
+}
+```
+
+调用 `zero.reload()` 会重载消息目录和所有已绑定的配置，重启通过键设置时间的定时任务并返回报告。验证失败时保留原值。`onReload` 钩子抛出异常时，新值已经生效，报告中会记下失败原因。报告还会列出成功重载的配置数量和当前加载的消息条目数。`failures()` 包含模型和定时任务错误，消息目录警告会单独写入日志。
+
+`Scheduler` 继续作为 global/async 的 fire-and-forget 入口。需要显式 region/entity 调度，或需要把结果送回
+玩家上下文时，见[执行上下文](./execution.mdx)。
+
+[调度任务并管理玩家状态](/docs/guides/scheduling) · [API 参考](./index.mdx)
+
+<include cwd>content/generated-assets/api-catalog/zh-CN/runtime.md</include>

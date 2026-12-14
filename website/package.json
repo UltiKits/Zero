@@ -1,0 +1,39 @@
+{
+  "name": "ultikits-zero-docs",
+  "version": "0.0.0",
+  "private": true,
+  "packageManager": "pnpm@10.33.0",
+  "scripts": {
+    "sync": "node scripts/sync-docs.mjs",
+    "dev": "node scripts/sync-docs.mjs && next dev",
+    "build": "node scripts/sync-docs.mjs && next build && node scripts/check-export.mjs",
+    "check:export": "node scripts/check-export.mjs",
+    "preview": "serve out",
+    "types:check": "node scripts/sync-docs.mjs && next typegen && tsc --noEmit"
+  },
+  "dependencies": {
+    "fumadocs-core": "16.20.3",
+    "fumadocs-mdx": "16.1.1",
+    "fumadocs-ui": "npm:@fumadocs/base-ui@16.20.3",
+    "next": "16.5.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "4.3.5",
+    "@types/mdx": "2.0.14",
+    "@types/node": "^26.6.11",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "github-slugger": "2.0.0",
+    "mdast-util-to-string": "4.0.0",
+    "parse5": "8.0.0",
+    "postcss": "8.5.34",
+    "remark": "15.0.1",
+    "remark-gfm": "4.0.1",
+    "serve": "^14.2.8",
+    "tailwindcss": "4.3.5",
+    "typescript": "7.0.2",
+    "unist-util-visit": "5.2.0"
+  }
+}

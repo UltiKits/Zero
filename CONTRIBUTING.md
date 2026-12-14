@@ -1,9 +1,8 @@
 # Contributing to UltiKits Zero
 
-Status: living document. Baseline: `0.1.0`. Owner: maintainer. Review: when the workflow changes.
-
-Thanks for helping. This repository treats its architecture rules as part of the product, so the
-contribution process is deliberately explicit.
+Choose the verification steps that match your change. A plugin author looking for the first build
+can start with the [quick start](docs/quickstart.md). For issues, include the smallest reproduction,
+the artifact and loading method, and [redacted diagnostics](docs/error-codes/README.md).
 
 ## 1. Before you start
 
@@ -16,23 +15,79 @@ contribution process is deliberately explicit.
 
 ## 2. Prerequisites
 
-- JDK 25 (`JAVA_HOME` must point at it; the Enforcer rejects other JVMs).
-- No global Maven: use `./mvnw`, which pins Maven 3.9.11.
-- Network access on the first build (wrapper and dependency download).
+Use JDK 25 and point `JAVA_HOME` at that installation. The Maven wrapper pins 3.9.11.
+Use `mvnw.cmd` on Windows. The first build downloads the wrapper and dependencies.
+For documentation work, CI uses Node.js 24 and the pnpm version in [package.json](website/package.json).
+Python 3.8+ and unzip are useful for building the project embedded in the quick start.
 
 ## 3. Build, format and test
 
-```bash
-export JAVA_HOME=/path/to/jdk-25
+Run from the repository root. Start with the smallest relevant module while iterating.
 
-./mvnw -B -ntp test            # fast gate
-./mvnw spotless:apply          # apply the canonical Java format
-./mvnw -B -ntp clean verify    # everything the CI runs
-./mvnw -B -ntp -pl kernel test   # kernel lane, no Paper on the classpath
+```bash
+./mvnw --version
+./mvnw -B -ntp -pl kernel test
+./mvnw -B -ntp -pl bootstrap -am test
+./mvnw -B -ntp clean verify
 ```
 
-Do not bypass a failing gate. If a rule is wrong, change the rule through the ADR process in the
-same pull request; do not edit the test, lower a budget or add an exclusion.
+The full reactor needs `verify` on a clean checkout. The `qa` coverage gate consumes JaCoCo
+reports written by earlier modules at `verify`. A root `test` can miss these reports or reuse
+old ones. Use `./mvnw spotless:apply` to format Java changes and inspect the diff before committing.
+For packaging or class loading changes, also run `./mvnw -B -ntp -P relocation verify`.
+
+Check the [rule inventory](docs/architecture/rules.md) before changing a check. A rule change
+requires an ADR and an implementation in the same pull request. Keep budgets and test coverage intact.
+
+### Public API changes
+
+Document audience, lifecycle, thread requirements and `@since`. Check that the declaration belongs
+to a contract package, then regenerate the index and inspect the diff.
+
+```bash
+./mvnw -B -ntp -pl qa -am test -Dzero.api-index.write=true
+git diff -- compatibility/api-index.json
+```
+
+Review the [migration guide](docs/migration/ultitools.md), [ledger](docs/deprecation.md),
+[API reference](website/content/docs/en/api-reference/index.mdx), guide examples and changelog together.
+If a slice is split across several reference pages, assign the new type to one catalog in
+[the shared source map](website/docs.config.mjs). Verify again without the write flag.
+
+### Sample plugins and quick start
+
+The examples and [benchmarks](benchmarks/README.md) build separately against the installed artifact.
+From a fresh checkout, run the following to reproduce the sample job.
+
+```bash
+./mvnw -B -ntp install
+./mvnw -B -ntp -f examples/zero-plain/pom.xml package
+./mvnw -B -ntp -f examples/zero-demo/pom.xml package
+./mvnw -B -ntp -f examples/zero-demo-libraries/pom.xml package
+python3 scripts/quickstart.py
+unzip target/hello-zero.zip -d target
+./mvnw -B -ntp -f target/hello-zero/pom.xml package
+```
+
+The last build produces a relocated test plugin. [Verify it on Paper](docs/quickstart.md#build-and-verify).
+The [plain](examples/zero-plain/README.md) and [demo](examples/zero-demo/README.md) POMs produce thin
+JARs. Follow their packaging instructions before testing. The [libraries example](examples/zero-demo-libraries/README.md)
+also requires a resolvable version on the server.
+
+### Documentation site
+
+Edit the [source documents](docs/README.md) or the English and Simplified Chinese articles in
+`website/content/docs/`. Register new pages in each locale’s `meta.json`. Sync replaces
+`website/content/generated/` and `website/content/generated-assets/`. Run the commands below sequentially.
+
+```bash
+cd website
+pnpm install --frozen-lockfile
+pnpm types:check
+pnpm build
+```
+
+For editing, local preview and project-path checks, follow the [site workflow](website/content/docs/en/development/docs-site.md).
 
 ## 4. Branches and commits
 
@@ -56,7 +111,7 @@ ci: cache the Maven repository by POM hash
 Fill in [`.github/pull_request_template.md`](.github/pull_request_template.md). In particular:
 
 - state the layer and slice of the change;
-- list any new public type (it needs an API index entry from M1 on);
+- list any new public type (include its API index entry);
 - confirm no `.internal` type entered a public signature;
 - confirm no new platform type, `Bukkit.*` call, static mutable state, `ThreadLocal`,
   package-name string, relative resource path or `ServiceLoader`;
@@ -70,13 +125,8 @@ Structural changes (layer, slice, module, rule, public entry point) require an A
 
 ## 6. Review routing
 
-| Change | Reviewers |
-| --- | --- |
-| One slice, no public API change | slice owner + one reviewer |
-| Cross-slice | all involved slice owners; architecture owner decides the boundary |
-| Public API | API owner + maintainer |
-| Structure (layer/slice/module) | ADR + architecture owner + maintainer |
-| Release | release owner checks API index, migration table, changelog, javadoc and POM |
+Request the [reviewers for each affected slice](docs/architecture/owners.md). Include the
+maintainer for a public API or structural change and the release owner for release work.
 
 ## 7. Language and documentation style
 
@@ -89,4 +139,4 @@ Structural changes (layer, slice, module, rule, public entry point) require an A
 
 ## 8. Definition of Done
 
-See [`PROJECT.md` §8](PROJECT.md#8-definition-of-done). A change that only "works locally" is not done.
+Use the [completion checklist](PROJECT.md#8-definition-of-done) and report which checks ran, failed or were skipped.

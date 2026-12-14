@@ -5,15 +5,14 @@ import java.util.function.Consumer;
 import java.util.function.Function;
 
 /**
- * A directory of typed tables with in-memory indexes and durable JSON storage.
- *
- * <p>The store is created by the composition root and exposed through {@code Zero.data(Class)}.
- * Tables open lazily on the first repository access. Writes are applied to the in-memory table
- * immediately and persisted asynchronously by a single writer; {@link #flush()} and {@link
- * #close()} wait for pending writes.
+ * Owns the data directory, repositories and transactions for one runtime. Obtain the store from
+ * {@code Zero.dataStore()} or by injection. Access a repository through {@link #repository(Class)}
+ * or {@code Zero.data(Class)}.
  *
  * <p>Thread affinity: {@link com.ultikits.zero.kernel.runtime.spi.Affinity#GLOBAL} for repository
- * access; the store itself performs its file I/O on an asynchronous thread.
+ * calls and transactions. The built-in JSON store reads each table synchronously when first opened.
+ * Ordinary writes update memory immediately and a single writer persists dirty tables
+ * asynchronously. Flush, transaction commit and shutdown can block the caller.
  *
  * @since 0.1.0
  */
@@ -30,16 +29,16 @@ public interface DataStore extends AutoCloseable {
     <T extends Entity<ID>, ID> Repository<T, ID> repository(Class<T> type);
 
     /**
-     * Starts a transaction; every write stays in memory until {@link Transaction#commit()}. Tables
-     * may be opened for the first time through {@link #repository(Class)} inside the transaction;
-     * they join the same snapshot and are committed or rolled back with the other tables.
+     * Snapshots all open tables. A table opened during the transaction joins its snapshot. Closing
+     * an unfinished transaction restores the in-memory rows. Transactions cannot nest. Each JSON
+     * file is written separately, so a disk failure can leave tables out of sync.
      */
     Transaction transaction();
 
     /**
-     * Runs the callback inside one transaction: it commits when the callback returns normally and
-     * rolls back when it throws. This is the callback form of {@link #transaction()}; it never
-     * silently keeps a partially applied change.
+     * Commits when the callback returns normally and rolls back in memory when it throws. A failure
+     * during {@link Transaction#commit()} occurs after the callback has returned. Check the stored
+     * data before retrying an operation that could be applied twice.
      *
      * <p>Thread affinity: {@link com.ultikits.zero.kernel.runtime.spi.Affinity#GLOBAL}.
      *
@@ -79,12 +78,18 @@ public interface DataStore extends AutoCloseable {
         }
     }
 
-    /** Persists every pending write and waits for the writer to drain. */
+    /**
+     * Waits for the writer to drain. The JSON store uses the configured flush timeout, which
+     * defaults to five seconds. A timeout does not cancel the write.
+     *
+     * @throws com.ultikits.zero.kernel.runtime.ZeroException on writer failure or timeout
+     */
     void flush();
 
     /**
-     * Flushes pending writes, releases the store lock and closes the store. Idempotent; later calls
-     * do nothing. A repository or transaction operation after close fails with {@code ZERO-5002}.
+     * Closes the store and releases its lock. The built-in JSON backend writes all open tables
+     * synchronously without applying the flush timeout. The runtime owns shutdown. Repeated calls
+     * have no effect. Repository calls after close fail with {@code ZERO-5002}.
      */
     @Override
     void close();
@@ -92,7 +97,10 @@ public interface DataStore extends AutoCloseable {
     /** A single-threaded transaction spanning every table in this store. */
     interface Transaction extends AutoCloseable {
 
-        /** Persists the staged state and ends the transaction. */
+        /**
+         * Ends the transaction and waits for the writer through {@link DataStore#flush()}. The JSON
+         * store cannot roll back a transaction once the commit has reached this wait.
+         */
         void commit();
 
         /**

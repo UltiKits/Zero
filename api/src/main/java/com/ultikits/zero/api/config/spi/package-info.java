@@ -3,7 +3,8 @@
  *
  * <p>Audience: platform adapter authors.
  *
- * <p>Lifecycle: created during activation and reused by every reload.
+ * <p>Lifecycle: requested for declared configurations during activation and for additional models
+ * bound on demand. Each model retains its reload and save actions.
  *
  * <p>Thread affinity: GLOBAL.
  *

@@ -11,6 +11,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.logging.Level;
@@ -134,7 +135,7 @@ public final class PlayerCacheRegistry {
         Objects.requireNonNull(logger, "logger");
         for (Binding binding : bindings) {
             try {
-                binding.remove(playerId);
+                binding.remove(playerId, logger);
             } catch (RuntimeException failure) {
                 logger.log(
                         Level.WARNING,
@@ -163,18 +164,55 @@ public final class PlayerCacheRegistry {
     private record Binding(String location, Shape shape, Object collection) {
 
         @SuppressWarnings("unchecked")
-        private void remove(UUID playerId) {
+        private void remove(UUID playerId, Logger logger) {
             Object target = collection;
+            List<AutoCloseable> resources = new ArrayList<>();
             synchronized (target) {
                 switch (shape) {
                     case SET -> ((Set<UUID>) target).remove(playerId);
-                    case MAP_KEY -> ((Map<UUID, ?>) target).keySet().removeIf(playerId::equals);
-                    case MAP_VALUE ->
-                            ((Map<?, UUID>) target)
-                                    .entrySet()
-                                    .removeIf(entry -> playerId.equals(entry.getValue()));
+                    case MAP_KEY -> {
+                        var entries = ((Map<UUID, ?>) target).entrySet().iterator();
+                        while (entries.hasNext()) {
+                            var entry = entries.next();
+                            if (playerId.equals(entry.getKey())) {
+                                entries.remove();
+                                closeable(entry.getValue()).ifPresent(resources::add);
+                            }
+                        }
+                    }
+                    case MAP_VALUE -> {
+                        var entries = ((Map<?, UUID>) target).entrySet().iterator();
+                        while (entries.hasNext()) {
+                            var entry = entries.next();
+                            if (playerId.equals(entry.getValue())) {
+                                entries.remove();
+                                closeable(entry.getKey()).ifPresent(resources::add);
+                            }
+                        }
+                    }
                 }
             }
+            for (AutoCloseable resource : resources) {
+                try {
+                    resource.close();
+                } catch (Exception failure) {
+                    logger.log(
+                            Level.WARNING,
+                            PREFIX
+                                    + ErrorCode.CONTAINER_PLAYER_CACHE_CLEANUP_FAILED
+                                    + " cannot close "
+                                    + resource.getClass().getName()
+                                    + ": "
+                                    + failure.getMessage(),
+                            failure);
+                }
+            }
+        }
+
+        private static Optional<AutoCloseable> closeable(Object value) {
+            return value instanceof AutoCloseable resource
+                    ? Optional.of(resource)
+                    : Optional.empty();
         }
     }
 }

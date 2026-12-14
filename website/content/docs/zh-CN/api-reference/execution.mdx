@@ -1,0 +1,92 @@
+---
+title: "执行上下文"
+description: "显式的 global、async、region 与 entity 调度，以及绑定上下文的结果链。"
+---
+
+`ExecutionService` 是执行上下文的入口。它由平台实现，通过 `zero.executors()` 获取或注入，
+属于 `runtime` 切片。同一套调用在 Paper 与 Folia 上都可用：Paper 把同步上下文映射到主线程，
+Folia 把 `region(...)` 与 `entity(...)` 映射到拥有该区块或实体的 region。
+
+没有 `main()`，也没有阻塞的 `join()`。Folia 没有主线程，阻塞 global 线程可能让服务器死锁。
+请使用回调并显式选择目标上下文。
+
+## 上下文
+
+| 意图 | 工厂 | Paper | Folia |
+| --- | --- | --- | --- |
+| global 状态或全局 tick | `global()` | 主线程 | global region 线程 |
+| 阻塞 I/O | `async()` | 异步池 | 异步池 |
+| 区块或位置所属状态 | `region(location)` | 主线程 | 拥有创建时捕获区块的 region |
+| 实体或玩家所属状态 | `entity(entity)` | 主线程 | 拥有该实体的 region，跟随传送 |
+
+entity/region executor 只授予该实体或区块的拥有权，不会让跨 region 状态、全局配置、仓库、信号或
+其他实体状态变得安全。
+
+## `ExecutionService`
+
+| 方法 | 返回 | 说明 |
+| --- | --- | --- |
+| `global()` | `Executor` | Paper 主线程或 Folia global region；不是主线程别名。 |
+| `async()` | `Executor` | 工作线程池；不得触碰实时服务器状态。 |
+| `region(Location location)` | `Executor` | 创建时复制世界名与区块坐标。 |
+| `region(World world, int chunkX, int chunkZ)` | `Executor` | 提交任务时重新解析世界。 |
+| `entity(Entity entity)` | `Executor` | 跟随传送，实体移除后 retired。 |
+| `async(Supplier<T>)` | `Execution<T>` | `async().submit(supplier)` 的便捷写法。 |
+| `global(Supplier<T>)` | `Execution<T>` | `global().submit(supplier)` 的便捷写法。 |
+
+工厂方法可在任意线程调用。`region(location)` 拒绝空 location 或空世界；提交时世界已卸载会抛
+`ZERO-5006`。
+
+## `Executor`
+
+| 方法 | 含义 |
+| --- | --- |
+| `execute(Runnable action)` | 在该上下文排队，返回 `TaskHandle`。 |
+| `executeLater(Ticks delay, Runnable action)` | 延迟后排队。 |
+| `submit(Supplier<T> supplier)` | 排队一个取值动作，返回 `Execution<T>`。 |
+| `isCurrent()` | 当前线程是否拥有该上下文。 |
+| `description()` | 诊断描述，例如 `global`、`async`、`region(...)`、`entity(uuid)`。 |
+
+`execute` 与 `executeLater` 永远排队，即使 `isCurrent()` 为 true 也不会就地内联。`isCurrent()`
+只是所有权查询，不是内联执行的许可。Paper 上同步上下文在主线程返回 true；Folia 上各 region 只在
+自己的 tick 线程返回 true；`async()` 恒为 false，因为工作线程池不是一个拥有上下文。
+
+实体已 retired 或目标不可用时，动作被跳过并返回已取消的 handle。供应商返回 null 会让执行以
+`NullPointerException` 失败；需要表达「不存在」时返回 `Optional`。
+
+## `Execution`
+
+| 方法 | 上下文 |
+| --- | --- |
+| `then(Consumer<? super T>)` | 产出该值的上下文。 |
+| `thenOn(Executor target, Consumer<? super T>)` | 目标 executor。 |
+| `thenOn(Entity target, Consumer<? super T>)` | 拥有该实体的上下文；实体 retired 时跳过。 |
+| `thenOn(Handle<?> target, Consumer<? super T>)` | 在 global 线程解析 handle，再排队到实体上下文。 |
+| `onError(Consumer<? super Throwable>)` | 产出上下文；收到原始 cause。 |
+| `handle()` | 上游 `TaskHandle`；取消是 best-effort。 |
+| `isDone()` | 供应商是否已完成、失败或取消。 |
+
+每次注册都是独立回调，不是串行 stage。回调抛异常会以 `ZERO-5006` 记录，不改变已完成的执行，也不
+跳过其他回调。供应商失败同样以 `ZERO-5006`（或原 `ZeroException` 错误码）记录；`onError` 是反应
+钩子，不是消音器。`thenOn(Handle)` 多一次 global hand-off；能拿到实时实体时优先用实体重载。
+
+```java
+zero.executors().async(() -> database.loadPlayer(playerId))
+        .thenOn(player, data -> player.sendMessage("已加载 " + data.name()))
+        .onError(failure -> zero.logger().log(Level.WARNING, "加载失败", failure));
+```
+
+`PlayerHandle#execute` 与 `EntityHandle#execute` 是 handle 形式的快捷入口。解析目标需要读服务器
+状态，因此要求 global 线程，否则抛 `ZERO-5005`。在 Folia region 事件里，请使用实时 `Player` 和
+`zero.executors().entity(player)`。
+
+## 关闭与失败
+
+服务由 `Zero` 拥有。`Zero.close()` 取消未完成任务，之后的提交抛 `ZERO-5002`。提交时 region 世界
+已卸载抛 `ZERO-5006`；回调抛异常也以同一错误码记录。取消不会中断已经开始的供应商。
+
+[运行时与线程](/docs/core-concepts/runtime-and-threading) ·
+[Folia 与区域调度](/docs/advanced/folia-and-regions) ·
+[API 参考](./index.mdx)
+
+<include cwd>content/generated-assets/api-catalog/zh-CN/execution.md</include>

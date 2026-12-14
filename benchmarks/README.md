@@ -1,14 +1,8 @@
-# Benchmarks
+# Startup benchmark
 
-A standalone JMH project, deliberately outside the library reactor. It measures the start-up path
-(container construction, dependency resolution, lifecycle callbacks and close).
+The standalone [JMH project](pom.xml) uses the installed universal Zero artifact.
+[StartupBenchmark](src/main/java/com/ultikits/zero/benchmarks/StartupBenchmark.java) constructs
+a small container, resolves three components and closes it.
 
-```bash
-# From the repository root:
-./mvnw -B -ntp -DskipTests -Djacoco.skip=true install
-./mvnw -B -ntp -f benchmarks/pom.xml package
-java -jar benchmarks/target/zero-benchmarks-0.5.0.jar
-```
-
-The benchmark is a smoke baseline, not a release gate; record changes in the pull request when a
-hot path moves by more than the run-to-run noise.
+Follow the [build commands, smoke parameters and baseline](../docs/benchmarks.md) from the
+repository root. Record the JVM, machine, flags and tested revision when comparing results.

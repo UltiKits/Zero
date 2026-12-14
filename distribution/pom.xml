@@ -7,25 +7,23 @@
     <parent>
         <groupId>com.ultikits</groupId>
         <artifactId>UltiKits-Zero-Parent</artifactId>
-        <version>0.5.0</version>
+        <version>0.9.0</version>
         <relativePath>../pom.xml</relativePath>
     </parent>
 
     <!--
-        Aggregator and shared parent for the three published artifacts. This module is internal:
-        it inherits maven.deploy.skip=true from the root, and only the three children override it.
+        Aggregator and shared parent for the published artifact. This module is internal:
+        it inherits maven.deploy.skip=true from the root, and only the child overrides it.
         The shade/flatten/failsafe configuration lives in pluginManagement so each child declares
         the plugin without repeating the configuration.
     -->
     <artifactId>distribution</artifactId>
     <packaging>pom</packaging>
     <name>UltiKits Zero :: Distribution</name>
-    <description>Aggregator and shared build parent for the three published artifacts.</description>
+    <description>Aggregator and shared build parent for the published artifact.</description>
 
     <modules>
         <module>paper</module>
-        <module>folia</module>
-        <module>universal</module>
     </modules>
 
     <distributionManagement>

@@ -9,9 +9,12 @@ import com.ultikits.zero.api.ui.spi.UiBackend;
 import com.ultikits.zero.bukkit.command.internal.BukkitCommandInstaller;
 import com.ultikits.zero.bukkit.config.internal.YamlConfigBinder;
 import com.ultikits.zero.bukkit.item.internal.MessagesItemRenderer;
+import com.ultikits.zero.bukkit.runtime.execution.internal.BukkitExecutionService;
+import com.ultikits.zero.bukkit.runtime.internal.BukkitListenerRegistrar;
 import com.ultikits.zero.bukkit.runtime.internal.BukkitRuntimeBackend;
 import com.ultikits.zero.bukkit.runtime.internal.PlayerCacheListener;
 import com.ultikits.zero.bukkit.runtime.internal.TaskScheduler;
+import com.ultikits.zero.bukkit.runtime.selection.internal.BukkitSelectionService;
 import com.ultikits.zero.bukkit.text.internal.AdventureTextBackend;
 import com.ultikits.zero.bukkit.ui.internal.BukkitUiBackend;
 import com.ultikits.zero.data.internal.JsonDataStore;
@@ -30,14 +33,14 @@ import org.mockbukkit.mockbukkit.plugin.PluginMock;
 class PaperPlatformTest {
 
     private PluginMock plugin;
-    private PaperPlatform platform;
+    private Platform platform;
     private Messages messages;
 
     @BeforeEach
     void setUp() {
         MockBukkit.mock();
         plugin = MockBukkit.createMockPlugin("ZeroPaperPlatform");
-        platform = new PaperPlatform(plugin);
+        platform = PaperPlatform.create(plugin);
         messages =
                 new Messages(
                         "paper-test",
@@ -56,12 +59,17 @@ class PaperPlatformTest {
         Platform contract = platform;
         assertThat(contract.runtime()).isInstanceOf(BukkitRuntimeBackend.class);
         assertThat(contract.scheduler()).isInstanceOf(TaskScheduler.class);
+        assertThat(contract.execution()).isInstanceOf(BukkitExecutionService.class);
+        assertThat(contract.execution()).isSameAs(contract.execution());
         assertThat(contract.text()).isInstanceOf(AdventureTextBackend.class);
         assertThat(contract.config(Map.of())).isInstanceOf(YamlConfigBinder.class);
         assertThat(contract.commands(messages, Map.of(), Map.of(), Map.of()))
                 .isInstanceOf(BukkitCommandInstaller.class);
         assertThat(contract.items(messages, ItemMarker.forPlugin(plugin)))
                 .isInstanceOf(MessagesItemRenderer.class);
+        assertThat(contract.selection()).isInstanceOf(BukkitSelectionService.class);
+        assertThat(contract.selection().onlinePlayers().count()).isZero();
+        assertThat(contract.listenerRegistrar()).isInstanceOf(BukkitListenerRegistrar.class);
         assertThat(contract.playerCacheCleanup(ignored -> {}))
                 .isInstanceOf(PlayerCacheListener.class);
     }
@@ -90,5 +98,17 @@ class PaperPlatformTest {
     void closeIsIdempotent() {
         platform.close();
         platform.close();
+    }
+
+    @Test
+    void selectsThePaperRuntimeWhenFoliaIsAbsent() {
+        assertThat(PaperPlatforms.isFolia()).isFalse();
+        Platform created = PaperPlatform.create(plugin);
+        try {
+            assertThat(created.runtime()).isInstanceOf(BukkitRuntimeBackend.class);
+            assertThat(created.scheduler()).isInstanceOf(TaskScheduler.class);
+        } finally {
+            created.close();
+        }
     }
 }

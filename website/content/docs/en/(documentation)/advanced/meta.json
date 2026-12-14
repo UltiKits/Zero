@@ -1,0 +1,6 @@
+{
+  "title": "Advanced",
+  "description": "Custom platforms, adapters, Folia and operating limits.",
+  "pagesIndex": "index",
+  "pages": ["custom-platform", "spi-and-adapters", "folia-and-regions", "performance-and-capacity", "compatibility"]
+}

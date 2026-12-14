@@ -1,0 +1,118 @@
+---
+title: "Selection"
+description: "Live, snapshot and single selections, UUID handles and property views."
+---
+
+`SelectionService` is the entry point for live queries and UUID handles. It is implemented by the
+platform, obtained from `zero.selection()` or injected, and belongs to the `runtime` slice.
+
+## `SelectionService`
+
+| Method | Returns | Order |
+| --- | --- | --- |
+| `onlinePlayers()` | `LiveSelection<Player>` | name (case-insensitive), then UUID |
+| `playersNear(Location anchor, double radius)` | `LiveSelection<Player>` | nearest first, ties by UUID |
+| `playersWithPermission(String permission)` | `LiveSelection<Player>` | name, then UUID |
+| `entitiesNear(Location anchor, double radius)` | `LiveSelection<Entity>` | nearest first, ties by UUID |
+| `entitiesOfType(EntityType type)` | `LiveSelection<Entity>` | UUID |
+| `entitiesInWorld(World world)` | `LiveSelection<Entity>` | UUID |
+| `loadedChunksNear(Location anchor, int radius)` | `LiveSelection<Chunk>` | squared distance, then X and Z |
+| `player(UUID uuid)` | `PlayerHandle` | — |
+| `entity(UUID uuid)` | `EntityHandle` | — |
+
+Factories may be called from any thread. The last two return UUID handles, the others live selections. Terminal operations on
+a live selection require the global thread. Queries never include offline players and never load a
+chunk.
+
+Arguments: a null location, world, permission, type or UUID throws `NullPointerException`; a negative
+or non-finite radius throws `IllegalArgumentException`; a blank permission throws
+`IllegalArgumentException`. A spatial query captures the world reference and coordinates at creation.
+Player and entity radii describe a sphere in blocks. The chunk radius describes a square
+centered on the anchor chunk, sorted by squared chunk distance.
+
+## `Selection`
+
+| Method | Returns | Meaning |
+| --- | --- | --- |
+| `filter(Predicate)` | `Selection<T>` | Appends a stage; evaluated on each execution. |
+| `limit(int count)` | `Selection<T>` | Appends a limit stage; `0` is allowed, negative is rejected. |
+| `first()` | `SingleSelection<T>` | Freezes at most one element. |
+| `snapshot()` | `Selection<T>` | Freezes the current result set; a `LiveSelection` narrows the return type to `SnapshotSelection<T>`. |
+| `forEach(Consumer)` | `void` | Executes the pipeline in query order. |
+| `toList()` | `List<T>` | Immutable result. |
+| `count()` | `int` | Executes and counts. |
+| `exists()` | `boolean` | Stops at the first match. |
+| `static empty()` | `Selection<T>` | A shared empty selection, safe from any thread. |
+
+`filter` and `limit` are applied in call order, not as a set. For a live selection every terminal
+operation re-queries the server; `snapshot()` and `first()` freeze the result at the call.
+
+## `LiveSelection`
+
+| Method | Returns |
+| --- | --- |
+| `filter(Predicate)` | `LiveSelection<T>` |
+| `limit(int)` | `LiveSelection<T>` |
+| `first()` | `SingleSelection<T>` |
+| `snapshot()` | `SnapshotSelection<T>` |
+
+## `SnapshotSelection` and `SingleSelection`
+
+Both are `Selection` subtypes with a frozen membership. `SnapshotSelection` narrows the stage
+methods to snapshot types. `SingleSelection` has zero or one element.
+
+| Single-result operation | Empty selection |
+| --- | --- |
+| `isPresent()` / `toOptional()` | `false` / `Optional.empty()` |
+| `get()` / `orElseThrow()` | Throws `NoSuchElementException` |
+| `orElse(fallback)` | Returns the fallback |
+| `ifPresent(action)` | Skips the action |
+
+Frozen membership can be read on any thread. The elements remain live server objects.
+Predicates and actions added to a snapshot must still respect the thread rules for those objects.
+
+## Handles and properties
+
+| Type | Member | Meaning |
+| --- | --- | --- |
+| `Handle<T>` | `isPresent()`, `toOptional()`, `ifPresent(Consumer)` | Read-only presence and resolution; absent is not an exception. |
+| `PlayerHandle` | `uuid()`, `name()`, `health()`, `location()`, `teleport(Location)` | Live player reference. |
+| `EntityHandle` | `uuid()`, `type()`, `location()`, `isValid()`, `teleport(Location)`, `remove()` | Live entity reference. |
+| `ReadOnlyProperty<T>` | `isPresent()`, `get()`, `toOptional()` | A view that resolves on each access. |
+| `NumericProperty` | `isPresent()`, `get()`, `set(double)`, `toOptional()` | Numeric view; `set` validates NaN and infinity before touching the server. |
+
+A handle resolves its identifier on every call, so a player who reconnects is visible through the
+same `PlayerHandle`. A property’s `get()`, a write or an action on an absent target throws
+`NoSuchElementException`. Obtaining a property view alone does not resolve the target.
+Use `toOptional()` for a possibly absent value. `NumericProperty.toOptional()` returns
+`OptionalDouble`.
+
+`PlayerHandle.teleport` and `EntityHandle.teleport` return the result reported by Bukkit;
+`EntityHandle.remove()` removes the entity. `EntityHandle.isValid()` is false for an absent target.
+
+## Threading
+
+| Operation | Thread |
+| --- | --- |
+| Factory methods | any thread |
+| `filter`, `limit` | any thread (no query) |
+| Terminal operations on a live selection | global |
+| `snapshot()` / `first()` on a live selection | global |
+| Operations on a snapshot or single selection | any thread |
+| Handle `uuid()` and obtaining an accessor | any thread |
+| Handle presence, resolution, actions and property reads/writes | global |
+
+An off-thread violation throws `ZeroException` with `ZERO-5005`. On Folia the contract is the global
+thread, not REGION or ENTITY affinity.
+
+## Limits
+
+- No static factories; the service is owned by the `Zero` instance.
+- No offline players, no chunk loading, no implicit world changes.
+- Exceptions from predicates and consumers propagate unchanged; partial side effects are not rolled
+  back.
+- The interfaces are not intended to be implemented outside the library.
+
+[Select nearby players and capture a snapshot](/docs/guides/selection) · [API reference](./index.mdx)
+
+<include cwd>content/generated-assets/api-catalog/en/selection.md</include>

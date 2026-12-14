@@ -1,6 +1,6 @@
 # Slice owners and review routing
 
-Status: active. Baseline: `0.5.0`. Owner: maintainer. Review: quarterly and on any owner change.
+Status: active. Baseline: `0.9.0`. Owner: maintainer. Review: quarterly and on any owner change.
 
 A slice is a unit of **change ownership**, not a module. One slice may have code in several layers,
 and every slice keeps its contract packages separate from its `.internal` packages.
@@ -12,7 +12,7 @@ individual replaces a role by changing this table in a pull request; an owner po
 
 | Slice | Owner | Responsible for | Changes that must be reviewed |
 | --- | --- | --- | --- |
-| `runtime` | runtime owner | Container, lifecycle phases, registration ledger, scheduling, diagnostics | Phase order, close semantics, static state, registration paths |
+| `runtime` | runtime owner | Container, lifecycle phases, registration ledger, scheduling, execution contexts, temporary listeners, selection queries, signal graph, diagnostics | Phase order, close semantics, static state, execution-context and region/entity ownership semantics, temporary-listener registration and cleanup, selection ordering and thread checks, signal threading and disposal order, registration paths |
 | `command` | command owner | Annotations, route compilation, argument types, permissions, completion, cooldowns | Argument type table, error codes, register/unregister semantics |
 | `config` | config owner | Typed configuration, constraints, YAML writes, reload | Comment preservation, unknown-key preservation, validation |
 | `text` | text owner | Text values, catalogs, locale chain, placeholder safety | Missing-key semantics, injection defence, catalog format |

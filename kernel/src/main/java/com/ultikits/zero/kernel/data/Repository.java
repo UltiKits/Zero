@@ -8,7 +8,9 @@ import java.util.Optional;
 
 /**
  * A typed repository for one entity table. Reads return the live entity objects; writes validate
- * unique columns and are persisted through the owning store.
+ * unique columns and are persisted through the owning store. Save a replacement with the same
+ * identifier when updating a row. Mutating a live entity in place can change a stored field before
+ * validation and leave an index pointing to the old value.
  *
  * <p>Thread affinity: {@link com.ultikits.zero.kernel.runtime.spi.Affinity#GLOBAL}.
  *
@@ -33,7 +35,7 @@ public interface Repository<T extends Entity<ID>, ID> {
     /** Returns matching entities, ordered by the query's ordering clauses. */
     List<T> query(Query query);
 
-    /** Returns one page of matching entities, ordered by the query's ordering clauses. */
+    /** Returns a zero-based page within the ordered result window after offset and limit. */
     Page<T> page(Query query, int index, int size);
 
     /** Returns one page of all entities in store order. */
@@ -42,11 +44,11 @@ public interface Repository<T extends Entity<ID>, ID> {
     /** The number of rows in the table. */
     long count();
 
-    /** The number of rows matching the query's conditions. */
+    /** Counts rows satisfying the conditions, ignoring the query offset and limit. */
     long count(Query query);
 
     /**
-     * Returns the first matching entity, honoring the query's ordering clauses.
+     * Returns the first entity in the ordered window after offset and limit.
      *
      * @param query the filter and ordering
      * @return the first match, or an empty optional when nothing matches
@@ -58,7 +60,8 @@ public interface Repository<T extends Entity<ID>, ID> {
     }
 
     /**
-     * Whether at least one row matches the query's conditions.
+     * Whether any row matches the conditions. Like {@link #count(Query)}, this ignores offset and
+     * limit.
      *
      * @param query the filter
      * @return {@code true} when at least one row matches
@@ -99,7 +102,7 @@ public interface Repository<T extends Entity<ID>, ID> {
     }
 
     /**
-     * Deletes every row matching the query and returns how many rows were removed.
+     * Deletes the rows in the query window, respecting ordering, offset and limit.
      *
      * @param query the filter
      * @return the number of removed rows

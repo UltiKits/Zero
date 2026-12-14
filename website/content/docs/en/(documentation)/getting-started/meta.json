@@ -1,0 +1,6 @@
+{
+  "title": "Getting Started",
+  "description": "Install Zero, create a plugin or add it to an existing JavaPlugin.",
+  "pagesIndex": "index",
+  "pages": ["requirements", "installation", "first-plugin", "progressive-adoption", "troubleshooting", "next-steps", "!zh"]
+}

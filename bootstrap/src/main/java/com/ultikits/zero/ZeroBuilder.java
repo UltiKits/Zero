@@ -5,17 +5,25 @@ import com.ultikits.zero.api.entry.Platform;
 import com.ultikits.zero.api.item.spi.ItemRenderer;
 import com.ultikits.zero.api.text.LocaleResolver;
 import com.ultikits.zero.bootstrap.internal.ZeroRuntime;
+import com.ultikits.zero.bootstrap.internal.ZeroSettings;
 import com.ultikits.zero.kernel.command.ArgumentType;
+import com.ultikits.zero.kernel.command.annotation.Command;
+import com.ultikits.zero.kernel.config.ConfigFile;
+import com.ultikits.zero.kernel.config.ConfigModel;
 import com.ultikits.zero.kernel.config.spi.ConfigConverter;
+import com.ultikits.zero.kernel.runtime.Component;
+import com.ultikits.zero.kernel.runtime.Service;
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.IntSupplier;
 import java.util.function.ToIntFunction;
@@ -23,11 +31,14 @@ import java.util.regex.Pattern;
 import org.bukkit.plugin.java.JavaPlugin;
 
 /**
- * Configures and activates one {@link Zero} instance. A builder is single-use: call {@link
- * #scan(String)} at least once, optionally change the catalog directory and fallback locale, then
- * call {@link #enable()}.
+ * Configures and activates one {@link Zero} instance. A builder is single-use and needs no scan:
+ * declare one class with {@link #command(Class)}, {@link #component(Class)} or {@link
+ * #config(Class)}, expand to a package with {@link #scan(String)}, optionally change the catalog
+ * directory and providers, then call {@link #enable()}. Without declarations, startup still creates
+ * the runtime and scheduler. Other services initialize on demand.
  *
- * <p>Thread affinity: {@link com.ultikits.zero.kernel.runtime.spi.Affinity#GLOBAL} for {@link
+ * <p>Thread affinity: {@link com.ultikits.zero.kernel.runtime.spi.Affinity#CALLER} for the
+ * declaration methods; {@link com.ultikits.zero.kernel.runtime.spi.Affinity#GLOBAL} for {@link
  * #enable()}.
  *
  * @since 0.1.0
@@ -42,6 +53,9 @@ public final class ZeroBuilder {
     private final JavaPlugin plugin;
     private final Platform platform;
     private final List<String> scanPrefixes = new ArrayList<>();
+    private final Set<Class<?>> explicitComponents = new LinkedHashSet<>();
+    private final Set<Class<?>> explicitCommands = new LinkedHashSet<>();
+    private final Set<Class<?>> explicitConfigs = new LinkedHashSet<>();
     private final Map<Class<?>, ArgumentType<?>> argumentTypes = new LinkedHashMap<>();
     private final Map<String, SuggestionProvider> suggestions = new LinkedHashMap<>();
     private final Map<String, IntSupplier> cooldownProviders = new LinkedHashMap<>();
@@ -61,8 +75,9 @@ public final class ZeroBuilder {
     }
 
     /**
-     * Adds a package prefix to scan in the plugin JAR. Only the plugin's own classes are scanned;
-     * server and dependency JARs are never scanned. At least one prefix is required.
+     * Adds a package prefix for discovery in the plugin JAR at {@link #enable()}. Repeated prefixes
+     * are ignored. A manual builder has no default scan. {@code ZeroPlugin} adds the package of the
+     * declared main class before calling its configuration hook.
      */
     public ZeroBuilder scan(String packagePrefix) {
         Objects.requireNonNull(packagePrefix, "packagePrefix");
@@ -73,6 +88,76 @@ public final class ZeroBuilder {
         if (!scanPrefixes.contains(prefix)) {
             scanPrefixes.add(prefix);
         }
+        return this;
+    }
+
+    /**
+     * Declares one command class without scanning the plugin JAR.
+     *
+     * <p>The class must be annotated with {@code @Command}. It is constructed by the container,
+     * injected, and installed exactly like a scanned command. Declaring the same class twice, or
+     * combining this call with a scan that already finds it, installs it once. Full declaration
+     * validation still happens at activation and is aggregated into the activation failure.
+     *
+     * @param commandType the command class
+     * @return this builder
+     * @throws IllegalArgumentException when the class is not annotated with {@code @Command}
+     * @since 0.8.0
+     */
+    public ZeroBuilder command(Class<?> commandType) {
+        Objects.requireNonNull(commandType, "commandType");
+        if (!commandType.isAnnotationPresent(Command.class)) {
+            throw new IllegalArgumentException(
+                    commandType.getName() + " is not annotated with @Command");
+        }
+        explicitCommands.add(commandType);
+        return this;
+    }
+
+    /**
+     * Declares one component class without scanning the plugin JAR.
+     *
+     * <p>The class must be annotated with {@code @Component} or {@code @Service}. It participates
+     * in the same lifecycle as a scanned component: constructor and member injection,
+     * {@code @PostConstruct}, {@code @PreDestroy}, listener registration, {@code @Scheduled}
+     * methods and {@code @PlayerCache} fields. Declaring the same class twice, or combining this
+     * call with a scan that already finds it, creates the component once.
+     *
+     * @param componentType the component class
+     * @return this builder
+     * @throws IllegalArgumentException when the class is annotated with neither annotation
+     * @since 0.8.0
+     */
+    public ZeroBuilder component(Class<?> componentType) {
+        Objects.requireNonNull(componentType, "componentType");
+        if (!componentType.isAnnotationPresent(Component.class)
+                && !componentType.isAnnotationPresent(Service.class)) {
+            throw new IllegalArgumentException(
+                    componentType.getName() + " is not annotated with @Component or @Service");
+        }
+        explicitComponents.add(componentType);
+        return this;
+    }
+
+    /**
+     * Declares one configuration model without scanning the plugin JAR.
+     *
+     * <p>The class must be annotated with {@code @ConfigFile}. It is bound during activation, so a
+     * component can inject it by constructor. Declaring the same class twice, or combining this
+     * call with a scan that already finds it, binds it once.
+     *
+     * @param configType the configuration class
+     * @return this builder
+     * @throws IllegalArgumentException when the class is not annotated with {@code @ConfigFile}
+     * @since 0.8.0
+     */
+    public ZeroBuilder config(Class<? extends ConfigModel> configType) {
+        Objects.requireNonNull(configType, "configType");
+        if (!configType.isAnnotationPresent(ConfigFile.class)) {
+            throw new IllegalArgumentException(
+                    configType.getName() + " is not annotated with @ConfigFile");
+        }
+        explicitConfigs.add(configType);
         return this;
     }
 
@@ -109,14 +194,23 @@ public final class ZeroBuilder {
 
     /**
      * Overrides the default item renderer. The renderer is injected into components and used by the
-     * platform UI backend; the default resolves catalog keys through the plugin's messages.
+     * platform UI backend. The built-in viewer overload resolves catalog keys and uses
+     * plugin-scoped metadata. Its no-viewer overload uses the shared default marker.
      */
     public ZeroBuilder itemRenderer(ItemRenderer renderer) {
         this.itemRenderer = Objects.requireNonNull(renderer, "renderer");
         return this;
     }
 
-    /** Sets how long {@code close()} waits for pending data writes; defaults to five seconds. */
+    /**
+     * Sets the maximum wait for the JSON writer during {@code DataStore.flush()} and transaction
+     * commit. The default is five seconds. Shutdown writes open tables synchronously without this
+     * timeout.
+     *
+     * @param timeout a positive duration
+     * @return this builder
+     * @throws IllegalArgumentException if the duration is zero or negative
+     */
     public ZeroBuilder dataFlushTimeout(Duration timeout) {
         Objects.requireNonNull(timeout, "timeout");
         if (timeout.isZero() || timeout.isNegative()) {
@@ -173,9 +267,9 @@ public final class ZeroBuilder {
     }
 
     /**
-     * Registers the provider behind a {@code @Cooldown(key = "...")}. The provider is called on
-     * every invocation, so a value read from configuration takes effect after a reload; a result
-     * that is zero or negative disables the cooldown for that invocation.
+     * Registers the provider behind a {@code @Cooldown(key = "...")}. Each invocation reaching the
+     * cooldown check reads the provider after argument binding and usage-limit checks. A zero or
+     * negative result disables the cooldown for that invocation.
      *
      * @param key the provider key, matching the annotation
      * @param seconds the cooldown length in seconds
@@ -195,17 +289,18 @@ public final class ZeroBuilder {
     }
 
     /**
-     * Registers the provider behind a {@code @Scheduled(periodKey = "...")} or
-     * {@code @Scheduled(delayKey = "...")}. The provider returns ticks (20 per second) and is
-     * resolved at activation and again by {@code Zero.reload()}, so a value read from configuration
-     * applies without a restart.
+     * Registers a tick provider for {@code @Scheduled(periodKey = "...")} or
+     * {@code @Scheduled(delayKey = "...")}. It receives the owning {@link Zero} during startup,
+     * before {@code onZeroEnabled}, so it can read a bound model via {@code zero ->
+     * zero.config(MyConfig.class).interval()}.
      *
-     * <p>The provider receives the running {@link Zero} instance because it is called while the
-     * instance is activating, before {@code onZeroEnabled} has handed it to the plugin: that is
-     * what makes {@code zero -> zero.config(MyConfig.class).interval()} work.
+     * <p>Return a positive period. Negative delays become zero. {@link Zero#reload()} resolves the
+     * keys after reloading configurations. A successful resolution restarts the task with a fresh
+     * delay. A failed provider keeps the previous schedule and adds a diagnostic. Reloading one
+     * configuration directly leaves schedules unchanged.
      *
      * @param key the provider key, matching the annotation
-     * @param ticks the period or delay in ticks, given the running instance
+     * @param ticks the period or delay in ticks, given the owning instance
      * @return this builder
      * @since 0.4.0
      */
@@ -222,9 +317,9 @@ public final class ZeroBuilder {
     }
 
     /**
-     * Registers a converter for a configuration field type that the built-in table does not cover.
-     * The converter applies to a scalar field or to the elements of a {@code List<T>}/{@code
-     * Set<T>} field.
+     * Registers a converter that takes precedence over built-in conversion for this type. The
+     * converter applies to a scalar field or to the elements of a {@code List<T>}/{@code Set<T>}
+     * field.
      *
      * @param type the field type
      * @param converter the converter
@@ -264,17 +359,16 @@ public final class ZeroBuilder {
     }
 
     /**
-     * Discovers components, activates every slice and returns the running instance. Declaration
-     * errors are aggregated into a {@link com.ultikits.zero.kernel.runtime.ZeroException}; on
-     * failure all completed steps are rolled back.
+     * Merges explicit declarations with scanned classes, binds declared configurations and starts
+     * the components and services they need. Run this on the global thread. Activation failure
+     * triggers cleanup of completed registrations and owned resources.
+     *
+     * @return the running instance
+     * @throws IllegalStateException if this builder has already been used
      */
     public Zero enable() {
         if (enabled) {
             throw new IllegalStateException("This ZeroBuilder has already been enabled");
-        }
-        if (scanPrefixes.isEmpty()) {
-            throw new IllegalStateException(
-                    "Zero.builder(plugin, platform).scan(packagePrefix) is required");
         }
         enabled = true;
         // The provider callbacks receive the instance that owns them; it exists only after the
@@ -287,11 +381,12 @@ public final class ZeroBuilder {
                     entry.getKey(),
                     () -> provider.applyAsInt(Objects.requireNonNull(self.get(), "Zero")));
         }
-        ZeroRuntime runtime =
-                new ZeroRuntime(
-                        plugin,
-                        platform,
+        ZeroSettings settings =
+                new ZeroSettings(
                         List.copyOf(scanPrefixes),
+                        List.copyOf(explicitComponents),
+                        List.copyOf(explicitCommands),
+                        List.copyOf(explicitConfigs),
                         messagesDirectory,
                         dataDirectory,
                         dataFlushTimeout,
@@ -303,6 +398,7 @@ public final class ZeroBuilder {
                         Map.copyOf(cooldownProviders),
                         Map.copyOf(scheduleResolvers),
                         Map.copyOf(converters));
+        ZeroRuntime runtime = new ZeroRuntime(plugin, platform, settings);
         Zero zero = new Zero(runtime);
         self.set(zero);
         runtime.enable(zero);

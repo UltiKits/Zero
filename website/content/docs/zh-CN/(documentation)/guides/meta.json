@@ -1,0 +1,6 @@
+{
+  "title": "开发指南",
+  "description": "通过面向任务的示例构建插件功能。",
+  "pagesIndex": "index",
+  "pages": ["---功能开发---", "commands", "configuration", "messages", "data", "items", "menus-and-dialogs", "---运行时与状态---", "scheduling", "signals", "selection", "---排错与迁移---", "errors", "migration-from-ultitools"]
+}

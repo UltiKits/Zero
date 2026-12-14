@@ -14,7 +14,8 @@ import java.lang.annotation.Target;
  * <p>A method declares either a literal {@link #period()} or a {@link #periodKey()} that resolves
  * through {@code ZeroBuilder.scheduleTicks}; exactly one of the two is required. A key-bound task
  * is re-resolved by {@code Zero.reload()}, so an operator can change the interval in configuration
- * without a restart; the task restarts with a fresh phase.
+ * without a restart. A successful resolution restarts the task. If a provider fails during reload,
+ * the previous schedule remains active and the report includes a diagnostic.
  *
  * @since 0.1.0
  */
@@ -23,7 +24,7 @@ import java.lang.annotation.Target;
 @Target(ElementType.METHOD)
 public @interface Scheduled {
 
-    /** Initial delay in ticks; ignored when {@link #delayKey()} is set. */
+    /** Initial delay in ticks. Leave this at zero when using {@link #delayKey()}. */
     long delay() default 0L;
 
     /**
@@ -34,8 +35,9 @@ public @interface Scheduled {
     long period() default 0L;
 
     /**
-     * The provider key registered through {@code ZeroBuilder.scheduleTicks(String, IntSupplier)}
-     * that supplies the period in ticks. A resolved value of zero or less fails activation.
+     * The provider key registered through {@code ZeroBuilder.scheduleTicks(String,
+     * ToIntFunction<Zero>)} that supplies the period in ticks. A resolved value of zero or less
+     * fails activation.
      *
      * @return the provider key, or an empty string for a literal period
      * @since 0.4.0
@@ -43,9 +45,9 @@ public @interface Scheduled {
     String periodKey() default "";
 
     /**
-     * The provider key registered through {@code ZeroBuilder.scheduleTicks(String, IntSupplier)}
-     * that supplies the initial delay in ticks. A negative value is treated as zero. An empty
-     * string uses {@link #delay()}.
+     * The provider key registered through {@code ZeroBuilder.scheduleTicks(String,
+     * ToIntFunction<Zero>)} that supplies the initial delay in ticks. A negative value is treated
+     * as zero. An empty string uses {@link #delay()}.
      *
      * @return the provider key, or an empty string for a literal delay
      * @since 0.4.0

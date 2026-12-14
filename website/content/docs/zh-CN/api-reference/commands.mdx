@@ -1,0 +1,154 @@
+---
+title: "命令"
+description: "使用方法声明命令路由，编译器会推断发送者、绑定参数并注册路由。"
+---
+
+命令类在方法上声明路由。下面的示例假设已经注册了 `ShopService`。编译器会将路由组织成树，推断发送者并绑定参数，最后通过平台的命令安装器注册整棵树。
+
+```java
+@Command(name = "shop", aliases = {"s"}, permission = "shop.use", description = "Buy and sell")
+public final class ShopCommand {
+    private final ShopService shops;
+
+    public ShopCommand(ShopService shops) {
+        this.shops = shops;
+    }
+
+    @Subcommand("buy <item> [amount]")
+    @Cooldown(3)
+    public void buy(Player player,
+                    @Arg(value = "item", suggest = "materials") Material item,
+                    @Arg(value = "amount", defaultValue = "1") int amount) {
+        shops.buy(player, item, amount);
+    }
+}
+```
+
+## `@Command`
+
+类级注解，标记命令根。
+
+| 属性 | 类型 | 默认值 | 说明 |
+| --- | --- | --- | --- |
+| `name` | `String` | 必填 | 根命令名称。 |
+| `aliases` | `String[]` | `{}` | 根命令的其他名称。 |
+| `permission` | `String` | `""` | 未显式声明权限的路由使用此默认权限。 |
+| `description` | `String` | `""` | 显示在自动生成的帮助中的说明。 |
+| `requireOp` | `boolean` | `false` | 除具备权限外，还要求操作者拥有 OP 身份。路由只能收紧这一要求。 |
+
+## `@Subcommand`
+
+方法级注解，声明相对于根命令的路由。
+
+| 属性 | 类型 | 默认值 | 说明 |
+| --- | --- | --- | --- |
+| `value` | `String` | 必填 | 路由模式，例如 `"buy <item> [amount]"`。 |
+| `permission` | `String` | `""` | 非空时覆盖根命令权限，为空时继承根命令权限。 |
+| `description` | `String` | `""` | 帮助文本。 |
+| `requireOp` | `boolean` | `false` | 增加 OP 身份要求，不能放宽根命令的要求。 |
+
+`<name>` 表示必填参数，`[name]` 表示可选参数。以 `...` 结尾的是贪婪参数，如 `<name...>` 或 `[name...]`，必须放在最后。贪婪参数的类型必须是 `String[]`、`List` 或 `Text`。非贪婪的可选参数**必须**声明 `defaultValue`，否则无法通过声明验证。子命令方法必须是公开的非静态方法，返回类型必须为 `void`。
+
+## `@Arg`
+
+参数级注解，指定路由参数名，也可以提供默认值或补全键。
+
+| 属性 | 类型 | 默认值 | 说明 |
+| --- | --- | --- | --- |
+| `value` | `String` | `""` | 参数名。留空时使用 Java 参数名，此时编译需要带上 `-parameters`。建议显式指定名称。 |
+| `defaultValue` | `String` | `""` | 在源码中指定的默认值。非贪婪的可选参数必须设置该值，并使用与参数相同的类型解析。 |
+| `suggest` | `String` | `""` | 补全键，可用 `players`、`worlds`、`materials`、`booleans` 或已注册的自定义键。 |
+
+内置类型包括 `String`、`int`、`long`、`double`、`float`、`boolean`、枚举、`UUID`、`Player`、`OfflinePlayer`、`World`、`Material`、`NamespacedKey`、`Duration`、`Ticks`、`Text` 和 `String[]` / `List`。
+
+部分参数类型支持以下写法。
+
+| 类型 | 可接受的输入 |
+| --- | --- |
+| `boolean` | `true` / `false`、`on` / `off`、`yes` / `no`、`1` / `0` |
+| `Duration` | `100ms`、`30s`、`5m`、`2h`、`3d` 或以秒为单位的纯数字。仅配置文件支持 ISO-8601 格式。 |
+| `Ticks` | `20t` 或 `20` |
+| `Player` | **在线**玩家的名称 |
+| `OfflinePlayer` | 传给 `Bukkit.getOfflinePlayer(String)` 的名称 |
+| `World` | 已加载世界的名称 |
+| `Material` | Bukkit 材质名 |
+| 枚举 | 枚举常量名，不区分大小写 |
+
+## 发送者推断
+
+未标注注解且类型为 `CommandSender` 或其子类型的参数会被视为发送者。
+
+| 参数类型 | 允许的发送者 |
+| --- | --- |
+| `Player` | 仅玩家 |
+| `ConsoleCommandSender` | 仅控制台 |
+| `CommandSender` | 玩家和控制台均可 |
+| 其他子类型 | 使用 `isInstance` 检查 |
+
+可用 `@Sender` 显式指定发送者。如果参数表示目标玩家，请使用 `@Arg("target") Player target`。不要在同一个参数上同时使用 `@Sender` 和 `@Arg`。
+
+## 执行策略
+
+| 注解 | 属性 | 说明 |
+| --- | --- | --- |
+| `@Cooldown` | `value`（秒）或 `key` | 每个发送者、命令和路由的组合分别计算冷却时间。仅在参数绑定后记录时间戳。每次调用都会读取提供器，返回值小于等于零时禁用冷却。 |
+| `@UsageLimit` | `value = Scope.SENDER` 或 `Scope.ALL` | 上一次调用仍在执行时，拒绝新调用并发送 `command.busy`，立即返回，不排队。 |
+| `@Async` | — | 在命令分派线程绑定参数并发送 `command.processing`，随后异步执行方法。失败时记录日志，并在全局线程向发送者发送回执。在 Paper 上要通过 `scheduler.sync(...)` 返回主线程后再操作实时状态。 |
+
+## `CommandContext`
+
+`com.ultikits.zero.api.command.CommandContext` 是命令执行上下文。路由方法只要声明该参数，框架就会传入上下文。
+
+| 方法 | 返回值 | 说明 |
+| --- | --- | --- |
+| `sender()` | `CommandSender` | 已解析的发送者。 |
+| `player()` | `Player` | 发送者是玩家时返回该玩家，否则为 `null`。 |
+| `label()` | `String` | 调用根命令时使用的标签。 |
+| `route()` | `String` | 匹配到的路由路径。 |
+| `rawArgs()` | `List<String>` | 匹配路由后的原始参数。 |
+| `rawInput()` | `String` | 用空格连接的原始参数。 |
+
+## `ArgumentType` 与 `SuggestionProvider`
+
+```java
+@FunctionalInterface
+public interface ArgumentType<T> {
+    T parse(String input);
+}
+
+@FunctionalInterface
+public interface SuggestionProvider {
+    List<String> suggest(CommandSender sender, String prefix);
+}
+```
+
+在构建器上注册这两个接口的实现。
+
+```java
+builder.argument(Money.class, Money::parse);
+builder.suggestion("homes", (sender, prefix) ->
+        homes.names(sender).stream().filter(name -> name.startsWith(prefix)).toList());
+```
+
+`parse` 可以抛出异常来拒绝输入值。命令层会将其转换为 `ZERO-1103`。`suggest` 接收发送者和当前前缀，并返回匹配的候选项。
+
+## `CommandInstaller`
+
+`com.ultikits.zero.api.command.spi.CommandInstaller` 是平台端口。插件代码不直接调用它。自定义 `Platform` 可通过该接口改变命令注册方式。
+
+| 方法 | 返回值 | 说明 |
+| --- | --- | --- |
+| `install(List<Object> commandInstances)` | `int` | 编译、验证并注册全部路由，返回路由数量。 |
+| `uninstallAll()` | `void` | 关闭时移除路由树。激活后再注册命令会报 `ZERO-1201`。 |
+
+## 帮助与错误处理
+
+- 没有根路由时，`/shop` 会显示自动生成的帮助。使用 `@Subcommand("")` 可自定义根路由。显式声明的 `help` 路由会覆盖自动生成的 `/shop help`。
+- 帮助和 Tab 补全会隐藏因权限、OP 身份或发送者类型限制而不可用的路由。
+- 命令方法执行失败时，日志会记录 `ZERO-1106`，发送者会收到 `command.error`。
+- 参数绑定、权限和发送者检查失败不会记为执行失败。
+- 命令通过命令映射注册，无需在 `plugin.yml` 中声明命令。
+
+[构建并测试命令](/docs/guides/commands) · [API 参考](./index.mdx)
+
+<include cwd>content/generated-assets/api-catalog/zh-CN/commands.md</include>

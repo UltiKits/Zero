@@ -103,6 +103,7 @@ public final class YamlConfigBinder implements ConfigBinder {
             writeField(entry.getKey(), model, entry.getValue());
         }
         attachActions(model, type);
+        model.completeBinding();
     }
 
     private List<FieldBinding> bindings(Class<?> type, Path file, List<Diagnostic> errors) {

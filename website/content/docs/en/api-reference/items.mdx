@@ -1,0 +1,106 @@
+---
+title: "Items"
+description: "Item specs, renderers, markers and JSON and Base64 codecs."
+---
+
+`ItemSpec` is an immutable description of an item; `Items` renders it, reads it back and encodes
+arbitrary stacks. Keep the immutable spec for reuse and render a fresh stack for each viewer.
+
+```java
+ItemSpec spec = Items.builder(Material.DIAMOND_SWORD)
+        .name(Text.parsed("<gold>Blade of Zero"))
+        .lore(Text.plain("Right-click to open the shop."))
+        .marker("shop:blade")
+        .build();
+
+ItemStack stack = zero.items().render(spec, player);
+Optional<ItemSpec> restored = Items.read(stack, ItemMarker.forPlugin(zero.plugin()));
+```
+
+## `ItemSpec`
+
+| Member | Returns | Notes |
+| --- | --- | --- |
+| `static builder(Material)` | `ItemSpec.Builder` | Starts a spec. |
+| `toBuilder()` | `Builder` | Derives a modified spec without rebuilding every field. |
+| `material()` | `Material` | |
+| `amount()` | `int` | |
+| `name()` | `Optional<Text>` | |
+| `lore()` | `List<Text>` | |
+| `glow()` | `boolean` | |
+| `customModelData()` | `OptionalInt` | |
+| `marker()` | `Optional<String>` | Plugin-scoped marker. |
+| `components()` / `flags()` | `Map<DataComponentType, Object>` / `Set<DataComponentType>` | Controlled components only. |
+| `rawComponents()` / `rawFlags()` | same | Components outside the allowlist. |
+| `static allowedComponent(String key)` | `DataComponentType` | Looks up a key in the allowlist. |
+
+Builder methods: `amount`, `name`, `lore` (collection or varargs), `addLore` (appends without
+replacing), `glow`, `customModelData`, `marker`, `component`/`flag` (controlled), `data` (raw) and
+`build`.
+
+The controlled allowlist is `minecraft:max_stack_size`, `minecraft:max_damage`, `minecraft:damage`,
+`minecraft:enchantment_glint_override`, `minecraft:item_model`, `minecraft:tooltip_style` and the
+`minecraft:unbreakable` flag. `data(...)` exists for the rare case that needs a component outside the
+list; prefer `component(...)`. Raw components are applied after the controlled ones and are **not**
+written to the JSON snapshot, so `read` does not return them.
+
+## `Items`
+
+`com.ultikits.zero.api.item.Items` — static helpers. Use the server thread for stack rendering,
+metadata, serialization and deserialization, including `isEncoded`.
+
+| Method | Returns | Meaning |
+| --- | --- | --- |
+| `builder(Material)` | `ItemSpec.Builder` | |
+| `render(ItemSpec)` | `ItemStack` | Renders with the default marker. |
+| `render(ItemSpec, Messages, Audience)` | `ItemStack` | Resolves catalog keys for the viewer with the shared default marker. |
+| `render(ItemSpec, Messages, Audience, ItemMarker)` | `ItemStack` | Same, with a plugin-scoped marker. |
+| `render(ItemSpec, ItemMarker)` | `ItemStack` | Renders with a plugin-scoped marker. |
+| `read(ItemStack)` / `read(ItemStack, ItemMarker)` | `Optional<ItemSpec>` | Reads the JSON snapshot under the selected keys. A marker label is optional. |
+| `encode(ItemStack)` / `encodeAll(ItemStack[])` | `String` | Base64 of Paper's versioned NBT bytes; a persistence format, not a cross-server protocol. |
+| `decode(String)` / `decodeAll(String)` | `ItemStack` / `ItemStack[]` | Inverse of `encode`. |
+| `isEncoded(String)` | `boolean` | Attempts to decode one stack. Returns false on a blank or invalid value. |
+| `renderer()` | `ItemRenderer` | The default renderer. |
+
+The encoded payload is versioned NBT that Paper migrates across Minecraft versions. It is not a
+cross-server protocol and should not be parsed by another tool.
+
+## `ItemMarker`
+
+`com.ultikits.zero.api.item.ItemMarker` carries the keys for a label and a JSON snapshot.
+The built-in `zero.items().render(spec, player)` uses `ItemMarker.forPlugin(zero.plugin())`.
+The no-viewer overload uses `ItemMarker.defaultMarker()`. Pair the render and read calls as
+shown in the [items guide](/docs/guides/items).
+
+| Member | Meaning |
+| --- | --- |
+| `static forPlugin(Plugin)` | Marker keys scoped to the plugin name. |
+| `static defaultMarker()` | The default marker. |
+| `write(ItemStack, String)` / `read(ItemStack)` / `clear(ItemStack)` | Static helpers with the default marker. |
+| `writeTo`, `readFrom`, `clearFrom` | Instance variants for a scoped marker. |
+
+A marker is a string such as `shop:blade`; the plugin scope is stored in the key, not in the value, so
+two plugins can use the same marker text without colliding.
+
+## `ItemRenderer`
+
+`com.ultikits.zero.api.item.spi.ItemRenderer` is the platform port.
+
+| Method | Meaning |
+| --- | --- |
+| `render(ItemSpec)` | Produces the stack. |
+| `render(ItemSpec, Audience)` | Default delegates to `render(spec)`; a renderer can localize text for the viewer. |
+
+Replace it with `builder.itemRenderer(renderer)` or through a custom `Platform`. The renderer is also
+injected into components and used by the UI backend to display button icons.
+
+## Notes
+
+- The builder is mutable. Call `spec.toBuilder().amount(2).build()` to create a new spec.
+- `addLore(...)` appends; `lore(...)` replaces.
+- Use `render(spec, viewer)` for localized names and lore. The built-in `render(spec)` shows unresolved keys as text.
+- `Items.encode` is for persistence, not for sending an item to a client.
+
+[Build and persist items](/docs/guides/items) · [API reference](./index.mdx)
+
+<include cwd>content/generated-assets/api-catalog/en/items.md</include>

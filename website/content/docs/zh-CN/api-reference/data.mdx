@@ -1,0 +1,122 @@
+---
+title: "数据"
+description: "JSON 后端为每个实体类维护一张内存表，提供仓库、查询、分页、事务和持久化。"
+---
+
+JSON 后端为每个实体类维护一张内存表。可直接调用 `zero.data(Order.class)`，也可以注入 `DataStore` 后调用 `store.repository(Order.class)`。包括查询在内的仓库操作都在全局线程执行。首次打开表会同步加载文件，普通保存会更新内存并安排磁盘写入。
+
+```java
+@Table("orders")
+public final class Order extends Entity<String> {
+    @Column("player_id") private String playerId;
+    @Column("item")      private String item;
+    @Column("amount")    private int amount;
+
+    public Order() {}
+}
+```
+
+## `Entity`
+
+`com.ultikits.zero.kernel.data.Entity<ID>` 是实体基类。
+
+| 成员 | 返回值 | 说明 |
+| --- | --- | --- |
+| `id()` | `ID` | 实体标识符，类型为 `String`（UUID）或 `Long`（自增）。 |
+| `id(ID)` | `void` | 显式指定标识符，`save` 时会保留该值。 |
+
+实体必须是公开的具体类，有公开的无参构造器，并标注 `@Table`。根据标识符类型继承 `Entity<String>` 或 `Entity<Long>`。保存为列的字段不能标记为 static 或 transient。支持的类型有 `String`、`boolean`、`int`、`long`、`double`、`float`、对应的包装类、`UUID`、枚举和 `List`。JSON 适配器会把列表元素转换为字符串，因此请使用 `List<String>`。列名必须匹配 `[A-Za-z0-9_-]+`，且不能为 `id`。打开数据表时会执行验证。无效表名会报 `ZERO-3101`，无效的实体结构会报 `ZERO-3105`。
+
+## `@Table` 与 `@Column`
+
+| 注解 | 属性 | 默认值 | 说明 |
+| --- | --- | --- | --- |
+| `@Table` | `value` | 必填 | 表名，必须匹配 `[a-z0-9_]+`。 |
+| `@Column` | `value` | 字段名 | 保存到文件中的列名。 |
+| `@Column` | `key` | `false` | 约束非空值唯一。最多只能将一列设为键。 |
+| `@Column` | `unique` | `false` | 保存时拒绝重复的非空值。多列可分别设置此约束，各自独立检查。 |
+
+磁盘格式依赖稳定的字段名。重命名列却不迁移数据时，读取结果会显示该列缺失。保存时若未指定标识符，`String` 类型会生成随机 UUID 字符串，`Long` 类型会取现有最大标识符加一。
+
+## `Repository`
+
+`com.ultikits.zero.kernel.data.Repository<T, ID>`。
+
+| 方法 | 返回值 | 说明 |
+| --- | --- | --- |
+| `find(ID)` | `Optional<T>` | 按标识符查找实体。 |
+| `findAll()` | `List<T>` | 返回不可修改的列表，元素仍是仓库中的实体实例。 |
+| `save(T)` | `T` | 标识符缺失时自动分配，检查唯一性约束，并返回存储的实体。 |
+| `delete(ID)` | `boolean` | 按标识符删除实体。 |
+| `query(Query)` | `List<T>` | 返回过滤和排序后的结果。 |
+| `page(Query, int index, int size)` | `Page<T>` | 过滤和排序后分页。 |
+| `page(int index, int size)` | `Page<T>` | 对全部行分页。 |
+| `count()` / `count(Query)` | `long` | `count(Query)` 忽略 offset 和 limit。 |
+| `findFirst(Query)` | `Optional<T>` | 返回排序后查询窗口中的第一行。 |
+| `exists(ID)` / `exists(Query)` | `boolean` | 按查询判断时使用 `count`，忽略查询窗口。 |
+| `saveAll(Collection<? extends T>)` | `List<T>` | 按顺序调用 `save`。如果后续保存失败时要撤销之前的保存，请使用事务。 |
+| `deleteAll(Query)` / `deleteAll()` | `int` | 返回删除的行数。 |
+
+查询和查找返回的都是仓库中存储的实例。更新时请使用相同 ID 创建替换对象，再调用 `save`，让索引和持久化数据能跟踪此次更新。
+
+## `Query`
+
+每个构建方法都返回一个新查询。查询先过滤，再排序，最后应用偏移量和数量限制。
+
+| 工厂或方法 | 说明 |
+| --- | --- |
+| `Query.all()` | 不设置条件。 |
+| `Query.where(column, value)` / `Query.where(column, Op, value)` | 设置第一个条件。 |
+| `and(column, value)` / `and(column, Op, value)` | 追加条件，与已有条件进行逻辑与运算。 |
+| `orderBy(column)` / `orderByDesc(column)` / `orderBy(column, ascending)` | 设置排序。 |
+| `limit(n)` / `offset(n)` | 在过滤和排序后限定结果窗口。 |
+| `conditions()`, `orders()`, `offset()`, `limit()` | 访问查询条件、排序、偏移量和数量限制。 |
+
+`Op` 的可选值包括 `EQUAL`、`NOT_EQUAL`、`GREATER`、`GREATER_OR_EQUAL`、`LESS`、`LESS_OR_EQUAL`、`IN` 和 `LIKE`。首个等值条件会使用该列按需建立的内存索引。没有等值条件的查询要扫描全表。`IN` 的参数必须是非空且不含 null 的集合。`LIKE` 不区分大小写，`%` 表示任意字符序列，`_` 表示单个字符。
+
+`limit` 和 `offset` 在过滤和排序之后生效。`page` 在这个窗口内分页，`count` 忽略窗口，`deleteAll(query)` 按窗口删除。
+
+## `Page`
+
+`record Page<T>(List<T> content, int index, int size, long total)`。
+
+| 方法 | 返回值 |
+| --- | --- |
+| `content()` | 不可修改的当前页内容列表。 |
+| `index()` / `size()` / `total()` | 从零开始的页码、正数页大小和查询窗口内的总行数。 |
+| `totalPages()` | 总页数，至少为 1。 |
+| `hasNext()` / `hasPrevious()` | 查看是否有下一页或上一页。 |
+
+## `DataStore`
+
+通过 `zero.dataStore()` 获取 `com.ultikits.zero.kernel.data.DataStore`。
+
+| 方法 | 说明 |
+| --- | --- |
+| `repository(Class<T>)` | 打开并返回仓库。同一实体类型始终使用同一个仓库实例。 |
+| `transaction()` | 打开 `Transaction`，手动提交或回滚。 |
+| `transaction(Consumer<Transaction>)` | 回调正常返回时提交，抛出异常时回滚。 |
+| `transactionReturning(Function<Transaction, R>)` | 执行带返回值的事务。 |
+| `flush()` | 等待写入线程完成，最多等待 `dataFlushTimeout`。超时会报 `ZERO-3104`。 |
+| `close()` | 同步写入所有已打开的数据表，不受刷新超时限制。交由 `Zero.close()` 调用。 |
+
+`Transaction` 提供 `commit()`、`rollback()` 和 `close()`。回调内首次打开的数据表也会加入同一事务。关闭尚未完成的事务会恢复内存快照。提交会结束事务并等待 `flush()` 完成。如果提交失败，内存与文件中的数据可能不一致。详见[事务与恢复](/docs/guides/data)。
+
+```java
+zero.dataStore().transaction(tx -> {
+    orders.save(order);
+    wallets.save(wallet);
+});
+```
+
+## 持久化与故障处理
+
+- 文件路径为 `plugins/<Plugin>/data/<table>.json`，格式为 `{ "version": 1, "table": "...", "rows": [...] }`。
+- 损坏的文件会重命名为 `<table>.json.corrupt-<timestamp>`。数据表会以空表启动，并报告 `ZERO-3102`。
+- 写入时先强制将临时文件写入磁盘，再请求原子重命名。不支持原子移动的文件系统会改用普通替换。写入失败会报 `ZERO-3103`。
+- 同一数据目录只能由一个活动的存储实例打开。第二个实例尝试打开会报 `ZERO-3106`。
+- 容量和表结构变更的说明请查阅[兼容性策略](/docs/advanced/compatibility)。
+
+[保存订单并更新钱包](/docs/guides/data) · [API 参考](./index.mdx)
+
+<include cwd>content/generated-assets/api-catalog/zh-CN/data.md</include>

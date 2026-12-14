@@ -1,0 +1,6 @@
+{
+  "title": "进阶主题",
+  "description": "自定义平台、适配器、Folia 和运行限制。",
+  "pagesIndex": "index",
+  "pages": ["custom-platform", "spi-and-adapters", "folia-and-regions", "performance-and-capacity", "compatibility"]
+}

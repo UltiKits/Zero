@@ -1,0 +1,7 @@
+{
+  "title": "Project",
+  "description": "Compatibility, development workflow and project history.",
+  "root": true,
+  "pagesIndex": "index",
+  "pages": ["contributing", "build-and-gates", "architecture-rules", "repository-tree", "owners", "technical-debt", "ultitools-gap-audit", "error-codes", "deprecation", "benchmarks", "adrs", "releases", "design-record", "changelog", "docs-site"]
+}

@@ -1,0 +1,99 @@
+---
+title: "信号"
+description: "使用 SignalScope 创建可写状态、派生值、效果和异步加载，并按作用域管理资源。"
+---
+
+使用 `SignalScope` 可以创建可写状态、按需计算的派生值、副作用和异步加载任务。公共类型位于 `com.ultikits.zero.api.runtime.signal`。
+
+```java
+@Component
+public final class ShopState {
+    private final Signal<Integer> stock;
+    private final ReadOnlySignal<Boolean> soldOut;
+
+    public ShopState(SignalScope signals) {
+        this.stock = signals.state(10);
+        this.soldOut = signals.computed(ref -> stock.get() <= 0);
+    }
+}
+```
+
+## `SignalScope`
+
+根作用域在首次注入或调用 `zero.signals()` 请求时创建。`Zero.close()` 会在执行完 `@PreDestroy` 后释放已初始化的作用域。子作用域通过 `fork()` 创建，由其所有者关闭。
+
+| 方法 | 说明 |
+| --- | --- |
+| `static create(BooleanSupplier, Consumer<Throwable>)` | 为测试或嵌入场景创建根作用域，提供线程检查和失败处理器。 |
+| `state(T initial)` | 使用 `Objects.equals` 判断相等的可写状态。 |
+| `state(T initial, BiPredicate<T,T> equality)` | 使用自定义相等规则的可写状态。 |
+| `computed(Function<Ref, T> computation)` | 按需计算并缓存结果的派生值。计算函数必须是纯函数，写入操作会报 `ZERO-4204`。 |
+| `effect(Consumer<Ref> body)` | 立即执行，并在每次依赖变化后重新执行。返回 `Subscription`。 |
+| `async(Scheduler scheduler, Supplier<T> loader)` | 返回 `AsyncSignal<T>`，它是支持 `refresh()` 的 `AsyncValue<T>` 只读视图。 |
+| `fork()` / `fork(String name)` | 创建子作用域。指定的名称会出现在错误信息中。 |
+| `batch(Runnable action)` | 在最外层批处理结束时统一处理失效的依赖。 |
+| `onClose(Runnable action)` | 注册清理操作，返回可用于取消注册的 `Subscription`。 |
+| `closeWithFailures()` | 先关闭子作用域，再按创建顺序的逆序关闭自身节点。返回 `List<SignalScope.Failure>`，包含失败位置和原因。 |
+| `close()` | 执行 `closeWithFailures()`，但不返回失败列表。 |
+| `isClosed()` | 查看作用域是否已关闭。 |
+
+使用作用域时需遵守以下规则。
+
+- 所有值都不能为 null。
+- 写入与当前值相等的值不会使依赖项失效。
+- 派生值按需计算，并缓存结果。副作用会立即执行，依赖变化后还会在最外层写入或 `batch(...)` 结束时同步执行。
+- 求值时可以观察当前作用域或祖先作用域中的信号。依赖子作用域、同级作用域或无关信号图中的信号会报 `ZERO-4201`。
+- 子作用域可以配合 try-with-resources 使用。`@PlayerCache Map<UUID, SignalScope>` 会在玩家退出时关闭其作用域。
+
+## `Signal` 与 `ReadOnlySignal`
+
+| 类型 | 方法 | 说明 |
+| --- | --- | --- |
+| `ReadOnlySignal<T>` | `T get()` | 读取信号，必要时求值。在计算或副作用中调用时会记录依赖。 |
+| `ReadOnlySignal<T>` | `T peek()` | 读取信号，不记录依赖。 |
+| `Signal<T>` | `set(T value)` | 写入值。如果新旧值相等，不发送通知。 |
+| `Signal<T>` | `update(UnaryOperator<T>)` | 在全局线程执行原子读写。 |
+| `Signal<T>` | `asReadOnly()` | 返回供使用方访问的只读视图。 |
+
+`Signal` 继承 `ReadOnlySignal`。组件可以将可写引用保存在私有字段中，其他组件通过注入持有它的服务获取只读视图。
+
+## `Ref` 与 `Subscription`
+
+| 类型 | 方法 | 说明 |
+| --- | --- | --- |
+| `Ref` | `<T> T watch(ReadOnlySignal<T>)` | 读取信号并记录依赖。 |
+| `Ref` | `onDispose(Runnable)` | 注册清理操作，在下次计算之前和作用域关闭时执行。 |
+| `Subscription` | `dispose()` | 停止副作用，可重复调用。 |
+| `Subscription` | `isDisposed()` | 查看订阅是否已释放。 |
+
+## `AsyncSignal` 与 `AsyncValue`
+
+```java
+AsyncSignal<List<String>> names = signals.async(zero.scheduler(), this::readNamesFromFile);
+List<String> visible = names.get().valueOrElse(List.of());
+// Call names.refresh() when another load is needed.
+```
+
+| 类型 | 成员 | 说明 |
+| --- | --- | --- |
+| `AsyncSignal<T>` | `refresh()` | 发起一次新的加载。 |
+| `AsyncSignal<T>` | `isLoading()` | 等价于 `get().isLoading()` 的便捷方法。 |
+| `AsyncValue<T>` | `isLoading()`, `data()`, `error()`, `previousValue()`, `valueOrElse(fallback)` | 表示加载中、已有数据或发生错误三种状态，提供相应的访问器。 |
+| `AsyncValue<T>` | `loading()` / `loading(previous)` / `data(value)` / `error(cause[, previous])` | 创建各类异步状态的工厂方法。 |
+| `AsyncValue.Loading` / `Data` / `Error` | — | 分别表示上述三种状态的记录类。 |
+
+加载期间仍可通过 `previousValue()` 读取上一次结果，避免视图在刷新时短暂变空。加载器在异步线程运行，信号在全局线程更新。
+
+## 线程约定
+
+任意线程都可以读取 `isClosed()` 和状态快照。对信号图的操作必须在全局线程执行，包括写入、计算派生值、执行副作用、创建节点和管理作用域生命周期。在错误线程调用会报 `ZERO-4202`，关闭后使用会报 `ZERO-4203`，求值期间创建节点会报 `ZERO-4204`。
+
+副作用函数不能创建节点、关闭作用域或释放订阅。可以读取信号并写入其他信号，这些写入会在最外层调用返回前处理完毕。首次执行失败会抛出 `ZERO-4205` 并释放副作用。后续失败会交给作用域的失败处理器，副作用仍保持订阅。
+
+## 所有权
+
+信号图由作用域管理，无需静态注册表。根作用域属于 `Zero`，子作用域属于创建它的组件。关闭子作用域会释放它的节点，关闭根作用域会释放全部节点。`Zero.close()` 在 `@PreDestroy` 之后关闭根作用域，所以组件在清理时仍可以读取自己的信号。
+
+[库存变化时刷新菜单](/docs/guides/signals) · [API 参考](./index.mdx)
+
+<include cwd>content/generated-assets/api-catalog/zh-CN/signals.md</include>

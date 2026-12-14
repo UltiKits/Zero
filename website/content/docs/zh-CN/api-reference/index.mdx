@@ -1,0 +1,31 @@
+---
+title: "API 参考"
+description: "按功能切片查找 Zero 的公共类型、线程约定和源码入口。"
+---
+
+本参考按功能切片组织。每页末尾都有根据 [`compatibility/api-index.json`](https://github.com/UltiKits/Zero/blob/main/compatibility/api-index.json) 生成的**类型目录**，可以打开每个公共类型的准确声明。使用示例请查看[指南](/docs/guides)。
+
+## 如何阅读
+
+- **包名**只在不明显时显示。以下包名均相对于 `com.ultikits.zero`，完整限定名请查索引。
+- **线程亲和性**遵循核心契约：`GLOBAL` 是服务器主线程（Folia 上是全局区域线程），`ASYNC` 是异步线程，`CALLER` 可在任意线程执行纯值操作。Folia 的全局线程不拥有任意实体或区块，访问实时对象前请阅读[区域所有权](/docs/advanced/folia-and-regions)。
+- 当前全部 API 的状态都是 `experimental`，详见[错误与 API 稳定性](/docs/core-concepts/errors-and-api-stability)。
+- 为便于阅读，签名省略 `varargs`、注解和不影响调用的包名前缀。链接指向精确源码。
+
+## 包与页面
+
+| 区域 | 包 | 参考 |
+| --- | --- | --- |
+| 入口与运行时 | `com.ultikits.zero`、`api.entry`、`platform.*` | [入口与运行时](./entry.mdx) |
+| 命令 | `kernel.command`、`api.command` | [命令](./commands.mdx) |
+| 配置 | `kernel.config`、`api.config.spi` | [配置](./configuration.mdx) |
+| 消息 | `kernel.text`、`api.text` | [消息](./messages.mdx) |
+| 物品 | `api.item` | [物品](./items.mdx) |
+| 数据 | `kernel.data` | [数据](./data.mdx) |
+| UI | `api.ui` | [UI](./ui.mdx) |
+| 运行时服务 | `kernel.runtime`、`api.runtime`、`api.runtime.listener`、`api.runtime.spi` | [运行时](./runtime.mdx) |
+| 执行上下文 | `api.runtime.execution` | [执行](./execution.mdx) |
+| 响应式状态 | `api.runtime.signal` | [信号](./signals.mdx) |
+| 选择 | `api.runtime.selection` | [选择](./selection.mdx) |
+
+<include cwd>content/generated-assets/api-catalog/zh-CN/summary.md</include>

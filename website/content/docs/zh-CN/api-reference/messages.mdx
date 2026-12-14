@@ -1,0 +1,126 @@
+---
+title: "消息"
+description: "按接收者语言渲染 MiniMessage 目录，支持参数、语言回退和安全文本。"
+---
+
+`Messages` 根据每位接收者的语言渲染 MiniMessage 消息。渲染时，后端在对应的语言目录中查找键。如果键缺失，结果会显示为 `namespace:path`，同一语言下的同一个键只记录一次警告，不抛出异常。
+
+```java
+messages.send(player, messages.key("shop.bought"),
+        Arg.string("item", item.name()),
+        Arg.number("price", price));
+```
+
+## 消息目录
+
+消息目录位于 `plugins/<Plugin>/messages/<locale>.yml`。加载时，后端会把 YAML 映射展平为以点分隔的键。
+
+```yaml
+shop:
+  bought: "<green>Bought <white><item></white> for <gold><price></gold>."
+  cooldown: "<red>Wait <seconds>s before using this again."
+```
+
+默认目录为 `messages`，可用 `ZeroBuilder.messages("lang")` 更改。默认回退语言为 `Locale.US`，可通过 `localeFallback` 修改。文件名使用语言标签，例如 `en.yml`、`en_us.yml`（规范化为 `en-us`）、`zh_cn.yml` 和 `de-de.yml`。查找顺序依次为完整标签、语言、回退语言的完整标签和回退语言。`LocaleResolver` 为每个接收者选择语言。默认实现读取 `Player#locale()`，必要时使用回退语言。
+
+## `Messages`
+
+`com.ultikits.zero.api.text.Messages` 是消息服务门面。
+
+| 方法 | 返回值 | 说明 |
+| --- | --- | --- |
+| `key(String path)` | `MessageKey` | 当前插件消息目录中带有命名空间的键。 |
+| `reload()` | `int` | 重载并原子替换消息目录，返回消息条数。 |
+| `send(Audience, Text\|MessageKey\|String, Arg...)` | `void` | 为每位接收者单独渲染。向服务器广播时，每位玩家都会收到符合其语言设置的消息。 |
+| `sendActionBar(Audience, ...)` | `void` | 在动作栏发送消息。 |
+| `sendTitle(Audience, title, subtitle, Arg...)` | `void` | 发送标题和副标题。默认淡入 0.5 秒，停留 3 秒，淡出 1 秒。 |
+| `forEachRecipient(...)` | `void` | 广播辅助方法，按接收者分别渲染。 |
+| `render(Text\|MessageKey, Arg...)` | `Component` | 未指定接收者时，使用回退语言渲染。 |
+| `render(Text\|MessageKey, Locale, Arg...)` | `Component` | 按显式指定的语言渲染。 |
+| `render(Audience, ...)` | `Component` | 按接收者的语言渲染。 |
+| `has(MessageKey\|String)` | `boolean` | 在选择回退值前检查路径是否存在。 |
+| `sendOrDefault(Audience, MessageKey, Text fallback, Arg...)` | `void` | 找不到键时发送备用文本。 |
+| `renderOrDefault(...)` | `Component` | 与上一项相同，但只返回渲染结果。 |
+| `namespace()` / `fallback()` | `String` / `Locale` | 插件的命名空间和回退语言。 |
+
+`send` 为每位接收者分别渲染。例如，`messages.send(server, key)` 可按每位玩家的语言发送消息。向一组接收者广播时，优先调用一次 `send`，避免循环调用 `send(player, ...)`。
+
+使用默认标题时间时，可以传入两个 `Text`、两个 `MessageKey`，或先传 `MessageKey` 或路径，再传一个 `Text`。需要自定义时间时，请在占位符参数之前传入两个 `Text` 和三个非负的 `Duration`。空副标题可使用 `Text.plain("")`。
+
+`has`、`sendOrDefault` 和 `renderOrDefault` 会在所有已加载的语言中检查路径。如果路径仅在与接收者无关的语言中定义，该接收者仍可能看到键本身。
+
+## `Text`
+
+`com.ultikits.zero.kernel.text.Text` 是携带参数的不可变文本值。
+
+| 工厂方法 | 解析方式 | 键解析时机 |
+| --- | --- | --- |
+| `Text.plain(value)` | 无 | 无 |
+| `Text.parsed(value)` | MiniMessage | 无 |
+| `Text.parsed(value, Arg...)` | MiniMessage | 无 |
+| `Text.key(MessageKey)` | MiniMessage 消息目录 | 渲染时解析 |
+| `Text.of(MessageKey, Arg...)` | MiniMessage 消息目录 | 渲染时带参数解析 |
+| `Text.of(MessageKey, List<? extends Arg>)` | MiniMessage 消息目录 | 渲染时带参数解析 |
+
+| 访问器 | 返回值 |
+| --- | --- |
+| `value()` | 原始模板或字面量。使用消息键时，此处保存空字符串。 |
+| `arguments()` | 随文本携带的参数。 |
+| `isParsed()` / `isKey()` | 使用消息键时两个标志都为真，因为找到的模板还需要解析。 |
+| `key()` | 返回 `Optional<MessageKey>`，使用消息键时包含对应的键。 |
+
+`Text.plain` 不解析 MiniMessage，可用于不可信文本。`Text.parsed` 用于可信模板。`Text.of(key, args...)` 让文本值携带参数，适合物品名、物品描述和保存的标签。
+
+## `Arg`
+
+`com.ultikits.zero.kernel.text.Arg` 表示具名占位符。
+
+| 工厂方法 | 说明 |
+| --- | --- |
+| `Arg.string(name, value)` | 普通字符串，会转义 MiniMessage 特殊字符。 |
+| `Arg.number(name, value)` | 将数字格式化为文本。 |
+| `Arg.parsed(name, value)` | 可信的 MiniMessage 值。 |
+
+## `MessageKey`
+
+`MessageKey.of("ultishop:shop.bought")` 会解析显式指定的命名空间和路径。`messages.key("shop.bought")` 使用当前门面的命名空间。后端在渲染时从该插件的消息目录中查找 `shop.bought`。重载可以更改模板，无需重新构建键。
+
+## `LocaleResolver`
+
+```java
+@FunctionalInterface
+public interface LocaleResolver {
+    Locale resolve(Audience audience);
+}
+```
+
+默认的 `LocaleResolver.playerLocale(fallback)` 读取玩家客户端的语言，必要时使用 `localeFallback`。如果要分别保存每位玩家的语言偏好，可以安装以下自定义解析器。
+
+```java
+builder.localeResolver(audience ->
+        audience instanceof Player player
+                ? languages.getOrDefault(player.getUniqueId(), Locale.US)
+                : Locale.US);
+```
+
+## `TextBackend`
+
+`com.ultikits.zero.kernel.text.spi.TextBackend` 是负责加载消息目录和渲染 MiniMessage 的平台端口。插件代码使用 `Messages`，自定义 `Platform` 可以替换后端。
+
+| 方法 | 说明 |
+| --- | --- |
+| `load(Path catalogDirectory, Locale fallback)` | 读取消息目录。 |
+| `messageCount()` | 已加载的消息条数。 |
+| `hasMessage(String path)` | 检查指定键是否存在。 |
+| `render(Text, List<Arg>, Locale)` | 用指定的语言渲染一个文本值。 |
+
+## 异常情况
+
+- 缺失的键显示为 `namespace:path`。同一语言下同一个键只记录一次警告。
+- MiniMessage 在反序列化期间抛出异常时，后端记录 `ZERO-5004` 并显示原始模板。
+- 如果 YAML 文件无法读取，则保留原有的消息目录。如果目录不存在或没有任何语言文件，则清空已加载的消息。
+- 修改已有键的命名空间会影响兼容性，不能当作普通的消息目录重载。
+
+[安装消息目录并翻译消息](/docs/guides/messages) · [API 参考](./index.mdx)
+
+<include cwd>content/generated-assets/api-catalog/zh-CN/messages.md</include>

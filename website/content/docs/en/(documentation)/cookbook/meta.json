@@ -1,0 +1,6 @@
+{
+  "title": "Examples and Recipes",
+  "description": "Working plugin examples and reusable patterns.",
+  "pagesIndex": "index",
+  "pages": ["sample-plugin", "plain-plugin-sample", "libraries-sample"]
+}

@@ -1,0 +1,6 @@
+{
+  "title": "示例与配方",
+  "description": "可运行的插件示例与常用开发模式。",
+  "pagesIndex": "index",
+  "pages": ["sample-plugin", "plain-plugin-sample", "libraries-sample"]
+}

@@ -1,10 +1,10 @@
 # UltiTools API and developer-experience gap audit
 
-Status: active. Baseline: `0.5.0`. Owner: architecture owner. Review: every minor release and when
+Status: active. Baseline: `0.9.0`. Owner: architecture owner. Review: every minor release and when
 the UltiTools comparison baseline moves.
 
-This page records the comparison that drives the `0.3.0` and `0.4.0` developer-experience closures.
-It is a decision record, not a second compatibility contract: behaviour promises live in
+This comparison began in `0.3.0` and `0.4.0`. Later changes are listed by version below.
+Behavior promises live in
 [`../../COMPATIBILITY.md`](../../COMPATIBILITY.md), and migration mappings live in
 [`../migration/ultitools.md`](../migration/ultitools.md).
 
@@ -14,7 +14,7 @@ Comparison baseline: the local `UltiTools-Reborn` tree (7.x release and 7.3.0-SN
 documents) and its `FEATURES.md`. The `0.4.0` pass also re-read the command, configuration, item,
 UI, data, scheduling and utility packages rather than only the feature index.
 
-Only the Zero product boundary is compared: the daily 20% of commands, configuration, text, items,
+Only the Zero product boundary is compared: commands, configuration, text, items,
 data, UI, scheduling, events, lifecycle and diagnostics. UltiTools' module loader, UltiCloud, panel,
 management commands, AOP proxies, economy/mail/teleport services and its test kit are outside the
 comparison because they are explicit non-goals or need a separate artifact. A capability is a Zero
@@ -45,6 +45,8 @@ but does not belong in this batch; **non-goal** means Zero deliberately does not
 | Player cache | `@PlayerCache` | none | closed for `Map<UUID, ?>`, `Set<UUID>` and `Map<?, UUID>`; `saveBeforeRemove` stays out because persistence belongs to the data slice |
 | Global reload | `UltiToolsAPI.reload` + `ReloadReport` | per-model `reload()` and `messages().reload()` only | closed: `Zero.reload()` returns `ReloadReport` and aggregates per-model failures |
 | Scheduler API symmetry | `TaskHandle` for scheduled work | `sync` returned `void` while its siblings returned handles | closed: `sync` returns `TaskHandle` |
+| Paper/Folia execution-context symmetry | Folia callers branch between the global, region, entity and async schedulers | `Scheduler` exposed only global and async affinity | closed: `zero.executors()` provides explicit `global()`, `async()`, `region(...)` and `entity(...)` contexts, and `Execution` chains return to the owning context without hiding region ownership |
+| Player, entity and chunk selection | `Players`/`Entities`/`Chunks`, live/snapshot/single selections, UUID handles | none | closed in `0.6.0`: `zero.selection()` returns live selections with deterministic order, freezes snapshots and resolves UUID handles; an off-thread evaluation is `ZERO-5005` |
 | Command sender policy | `@CmdTarget(PLAYER/CONSOLE/BOTH)` | sender parameter types | already closed in `0.3.0` |
 | Command help | custom `handleHelp` | generated help | already closed in `0.3.0` |
 | Command runtime errors | unified reply and log | sender receipt only | already closed in `0.3.0` |
@@ -60,60 +62,41 @@ but does not belong in this batch; **non-goal** means Zero deliberately does not
 | Titles and subtitles | `NotificationService.sendTitleNotification` | action bar only | closed: `Messages.sendTitle(...)` renders both parts per recipient with default or explicit fade times |
 | Catalog introspection | `Messages#isDefined` | only `sendOrDefault` at the call site | closed: `Messages.has(key)` / `has(path)` |
 | Change notification | `ConfigChangeListener#onConfigReload` | none | closed: `ConfigModel.onReload()` runs after every successful reload |
+| Temporary listeners | `TempListener.common(...)`, filter/priority builder and a static registration set | none: a component `Listener` is registered only at activation | closed: `zero.listener(EventClass)` builds a scoped listener with filter, priority, `ignoreCancelled`, `expiresAfter(Ticks)` and a handler that returns `true` to remove it; the owning instance removes the rest at close |
 | Arbitrary item components | `ItemSpec.Builder#data(Valued/NonValued)` | seven controlled components only | closed: `ItemSpec.Builder.data(...)` applies any component; it stays out of the JSON snapshot, which the Javadoc and `COMPATIBILITY.md` state |
 | GUI placement helpers | `SlotUtils`, grid widgets | raw slot index only | partially closed: `Menu.Builder.button(row, column, ...)` and `fillBorder(...)`; the declarative layer stays a non-goal |
 | Transaction result | `DataOperator#transaction(Callable<R>)` | `Consumer` only | closed: `DataStore.transactionReturning(Function)` (a separate method, because an overload would be ambiguous) |
 | Form initial value | `SliderInput`/`ToggleInput` initial values | no text initial | closed: `Form.TextField.initial` and `Form.Builder.text(..., initial)` |
-| Additional data backends | SQLite/MySQL | JSON only | non-goal in this batch; JDBC stays a v1.1 decision |
+| Additional data backends | SQLite/MySQL | JSON only | non-goal in this batch; a JDBC adapter would require a separate decision |
 | Declarative/Grid UI | experimental Grid/declarative layer | Menu/dialog primitives + `PagedMenu` | non-goal; the seed design keeps Grid out of the v1 core |
 | AOP transactions, `@ExceptionCatch`, conditional beans, `BeanProvider` | proxies and agents | explicit transactions and constructor injection | non-goal; no agent or bytecode rewriting |
 | Brigadier backend | command engine | `CommandMap` registration | deferred to a command-runtime decision (seed design `Q-12`) |
 | Economy/mail/teleport/notifications | domain services | cookbook recipes | non-goal; domain services are not part of the library |
 
-## 3. What changed in this batch
+## 3. Changes by release
 
-The closure keeps the four layers, the eight slices, the module graph, the published artifact, the
-platform-type allowlist and the root package unchanged. It adds five top-level types (66/100) and
-methods on existing types.
+| Version | Decisions following the comparison | Representative tests in this checkout |
+| --- | --- | --- |
+| [0.3.0](../releases/0.3.0.md) | Inferred command senders, structured text arguments, full field errors, multi-table transactions and menu close callbacks | `CommandCompilerTest`, `MessagesTest`, `DataStoreTest`, `BukkitUiBackendTest` |
+| [0.4.0](../releases/0.4.0.md) | Concurrency limits, converter registration, configuration writes, query windows, menu pagination, title rendering, cache cleanup and provider-bound schedules | `QueryOpTest`, `PlayerCacheRegistryTest`, `YamlConfigBinderTest`, `ZeroSchedulingKeyTest` |
+| [0.5.0](../releases/0.5.0.md) | Explicit platform composition and three distribution choices | `DependencyPolicyTest`, `PublishArtifactIT` |
+| [0.6.0](../releases/0.6.0.md) | Platform interfaces, automatic package discovery and the instance-based selection API | `ZeroSelectionTest`, `SelectionThreadingTest` |
+| [0.7.0](../releases/0.7.0.md) | Scoped signals, initial configuration hook and closeable cache values | `SignalShopScenarioTest`, `ZeroConfigReloadHookTest`, `PlayerCacheRegistryTest` |
+| [0.8.0](../releases/0.8.0.md) | Explicit declarations, plain JavaPlugin entry and lazy services | `ProgressiveAdoptionTest` |
+| 0.9.0 (unreleased) | UltiTools temporary listeners with instance-owned cleanup, a deadline and the `ListenerRegistrar` port; explicit Paper/Folia execution contexts and result chains | `TemporaryListenersTest`, `BukkitListenerRegistrarTest`, `ZeroTemporaryListenerTest`, `ExecutionImplTest`, `BukkitExecutionServiceTest` |
 
-A second 0.4.0 pass (`2026-12-09`) closed the remaining in-scope gaps without adding a top-level
-type: titles, catalog introspection, the configuration reload hook, provider-bound scheduling, raw
-item components, row/column and border menu helpers, a form initial value and a transaction that
-returns a value. The same pass audited the repository for architecture drift; findings and
-resolutions live in [`current-tree.md`](current-tree.md) §4, and ADR-0012 records the rule-inventory
-correction.
-
-- Commands: `@UsageLimit`, `@Cooldown(key)` with `ZeroBuilder.cooldown`, `Scheduler.sync` returning a
-  handle.
-- Configuration: `ConfigConverter`, `ZeroBuilder.converter`, `ConfigModel.save`, `Material`,
-  `NamespacedKey` and `World` fields.
-- Data: `Query.limit/offset`, `Op.LIKE`.
-- UI: `PagedMenu`, `Button.refresh`, `Menu.Builder.fill`, `Form.onCancel`,
-  `UiService.isOpen/current`.
-- Runtime: `@PlayerCache` with quit cleanup, `Zero.reload()` and `ReloadReport`.
-- Text/item: catalog-path overloads on `Messages`, `ItemSpec.Builder.addLore`.
-
-The implementation is covered by `QueryOpTest`, `PlayerCacheRegistryTest`, `CommandCompilerTest`,
-`PaperCommandInstallerTest`, `YamlConfigBinderTest`, `DataStoreTest`, `UiContractTest`,
-`PagedMenuTest`, `PaperUiBackendTest`, `PaperSchedulerTest`, `ZeroIntegrationTest` and
-`ZeroReloadAndCacheTest`; the second pass adds `MessagesTest`, `ItemsTest`, `ScheduledTasksTest`,
-`ZeroConfigReloadHookTest` and `ZeroSchedulingKeyTest`.
+The [drift audit](current-tree.md#5-drift-audit-2026-12-09) records structural differences.
+Use the [API reference](../../website/content/docs/en/api-reference/index.mdx) for current signatures.
 
 ## 4. What remains deliberately absent
 
-| Capability | Why it is not in this batch | Where it is documented |
+| Capability | Reason | Where it is documented |
 | --- | --- | --- |
 | JDBC/MySQL backend | a new adapter with connection pooling would break the zero-dependency promise and the v1 data budget | [`../../COMPATIBILITY.md`](../../COMPATIBILITY.md) §6, ADR-0007 |
-| Grid/declarative/reactive GUI | a second UI model with its own lifecycle; `PagedMenu` covers the common list case | [`../ultikits-zero-design.md`](../ultikits-zero-design.md) §5.9 |
+| Dedicated declarative grid UI | a second UI model with its own lifecycle; `PagedMenu` covers the common list case | [`../ultikits-zero-design.md`](../ultikits-zero-design.md) §5.9 |
 | Test kit | a separate artifact and distribution channel, not a method on the library | [`../../COMPATIBILITY.md`](../../COMPATIBILITY.md) §9 |
 | `saveBeforeRemove` for `@PlayerCache` | persistence belongs to the data slice; a cache is memory-only by contract | [`../../COMPATIBILITY.md`](../../COMPATIBILITY.md) §2.4 |
 | Command validator/AOP chain, `@ExceptionCatch` | an interceptor layer would add an agent or a proxy contract; typed failures remain explicit | this page |
 | `@CmdSuggest` annotation scanning | the named provider covers the same use without scanning consumer methods | [`../migration/ultitools.md`](../migration/ultitools.md) |
 | Brigadier backend | the `CommandMap` backend is the v1 contract; a second backend needs a registration comparison | [`../ultikits-zero-design.md`](../ultikits-zero-design.md) §9 `Q-12` |
 | Module loader, cloud, panel, AOP, economy/mail/teleport | outside the library boundary | [`../../COMPATIBILITY.md`](../../COMPATIBILITY.md) §9 |
-
-## 5. Version note
-
-The repository releases this batch as `0.4.0`. New types and methods are marked `@since 0.4.0`; the
-`0.3.0` release notes remain the historical record of the preceding surface, and `0.4.0` contains no
-removed type or method.

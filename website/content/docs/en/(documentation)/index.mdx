@@ -1,0 +1,33 @@
+---
+title: "Documentation"
+description: "Build your first Paper plugin, extend an existing project or check a runtime contract."
+---
+
+## Choose a starting point
+
+<Cards>
+  <Card title="Build your first plugin" href="./getting-started/index.mdx" description="Create HelloZero and run /hello Alex on a Paper server." />
+  <Card title="Extend an existing plugin" href="./getting-started/progressive-adoption.md" description="Keep your JavaPlugin lifecycle and register a single command." />
+  <Card title="Migrate from UltiTools" href="./guides/migration-from-ultitools.md" description="Map APIs and plan a safe transfer of player data." />
+  <Card title="Diagnose a startup failure" href="./getting-started/troubleshooting.md" description="Check dependency resolution, activation and command routing in order." />
+</Cards>
+
+Upgrading Zero? Compare the [release notes](../development/releases/index.md)
+with the [migration ledger](../development/deprecation.md) and [compatibility policy](./advanced/compatibility.md).
+
+## Build a feature
+
+The [guides](./guides/index.md) pair each task with its API reference. Try the
+[plain plugin](./cookbook/plain-plugin-sample.md) for command and configuration injection,
+or explore the [demo](./cookbook/sample-plugin.md) to see how player homes, items,
+menus and scheduled tasks fit together. The [cookbook](./cookbook/index.md) collects reusable
+patterns for larger features.
+
+## Check a contract
+
+- [Core concepts](./core-concepts/index.md) explains the container, resource ownership and threads.
+- [API reference](../api-reference/index.mdx) groups public types by purpose and links to declarations.
+- [Advanced topics](./advanced/index.md) covers platform adapters, storage limits and Folia.
+- [Error handling](./guides/errors.md) explains what a failure means. Use the
+  [error catalog](../development/error-codes.md) to look up a specific code.
+- [Development](../development/index.md) covers the build, checks, decision records and releases.

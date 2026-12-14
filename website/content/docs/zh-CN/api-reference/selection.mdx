@@ -1,0 +1,101 @@
+---
+title: "选择"
+description: "查询玩家、实体和区块，创建实时或快照选择，并使用 UUID 句柄访问对象。"
+---
+
+`SelectionService` 是实时查询和 UUID 句柄的入口。该服务属于 `runtime` 切片，由平台实现。可通过 `zero.selection()` 获取，也可以注入。
+
+## `SelectionService`
+
+| 方法 | 返回值 | 排列顺序 |
+| --- | --- | --- |
+| `onlinePlayers()` | `LiveSelection<Player>` | 先按名称排序（不区分大小写），再按 UUID 排序 |
+| `playersNear(Location anchor, double radius)` | `LiveSelection<Player>` | 距离最近的优先，距离相同时按 UUID 排序 |
+| `playersWithPermission(String permission)` | `LiveSelection<Player>` | 先按名称，再按 UUID 排序 |
+| `entitiesNear(Location anchor, double radius)` | `LiveSelection<Entity>` | 距离最近的优先，距离相同时按 UUID 排序 |
+| `entitiesOfType(EntityType type)` | `LiveSelection<Entity>` | 按 UUID 排序 |
+| `entitiesInWorld(World world)` | `LiveSelection<Entity>` | 按 UUID 排序 |
+| `loadedChunksNear(Location anchor, int radius)` | `LiveSelection<Chunk>` | 先按距离平方，再依次按 X 和 Z 坐标排序 |
+| `player(UUID uuid)` | `PlayerHandle` | — |
+| `entity(UUID uuid)` | `EntityHandle` | — |
+
+所有工厂方法都可以在任意线程调用。最后两个返回 UUID 句柄，其余方法返回实时选择。实时选择的终端操作必须在全局线程执行。查询不会包含离线玩家，也不会加载区块。
+
+位置、世界、权限、类型或 UUID 为 null 时会抛出 `NullPointerException`。半径为负数或非有限值时会抛出 `IllegalArgumentException`。权限字符串为空白时也会抛出 `IllegalArgumentException`。空间查询在创建时记录世界引用和坐标。玩家和实体查询使用以方块为单位的球形范围。区块查询使用以锚点所在区块为中心的正方形范围，按区块间距离的平方排序。
+
+## `Selection`
+
+| 方法 | 返回值 | 说明 |
+| --- | --- | --- |
+| `filter(Predicate)` | `Selection<T>` | 追加过滤步骤，每次执行查询时重新求值。 |
+| `limit(int count)` | `Selection<T>` | 追加数量限制，允许 `0`，不允许负数。 |
+| `first()` | `SingleSelection<T>` | 固定至多一个元素。 |
+| `snapshot()` | `Selection<T>` | 固定当前结果集。`LiveSelection` 将返回类型收窄为 `SnapshotSelection<T>`。 |
+| `forEach(Consumer)` | `void` | 按查询顺序执行处理流程。 |
+| `toList()` | `List<T>` | 返回不可修改的结果列表。 |
+| `count()` | `int` | 执行查询并计数。 |
+| `exists()` | `boolean` | 首次匹配时停止。 |
+| `static empty()` | `Selection<T>` | 返回共享的空选择，可在任意线程安全使用。 |
+
+`filter` 和 `limit` 严格按调用顺序执行，顺序不同可能导致结果不同。实时选择的每次终端操作都会重新查询服务器。`snapshot()` 和 `first()` 会在调用时固定结果。
+
+## `LiveSelection`
+
+| 方法 | 返回值 |
+| --- | --- |
+| `filter(Predicate)` | `LiveSelection<T>` |
+| `limit(int)` | `LiveSelection<T>` |
+| `first()` | `SingleSelection<T>` |
+| `snapshot()` | `SnapshotSelection<T>` |
+
+## `SnapshotSelection` 与 `SingleSelection`
+
+两者都是 `Selection` 的子类型，成员集合固定。`SnapshotSelection` 的处理步骤返回更具体的快照类型。`SingleSelection` 最多包含一个元素。
+
+| 单值操作 | 选择为空时的行为 |
+| --- | --- |
+| `isPresent()` / `toOptional()` | `false` / `Optional.empty()` |
+| `get()` / `orElseThrow()` | 抛出 `NoSuchElementException` |
+| `orElse(fallback)` | 返回备用值 |
+| `ifPresent(action)` | 跳过操作 |
+
+可以在任意线程读取固定后的成员集合，但元素仍是服务器上的实时对象。对快照使用谓词和执行操作时，仍需遵守这些对象的线程约定。
+
+## 句柄与属性
+
+| 类型 | 成员 | 说明 |
+| --- | --- | --- |
+| `Handle<T>` | `isPresent()`, `toOptional()`, `ifPresent(Consumer)` | 只读检查对象是否存在以及解析对象。对象缺失时不会抛出异常。 |
+| `PlayerHandle` | `uuid()`, `name()`, `health()`, `location()`, `teleport(Location)` | 实时玩家引用。 |
+| `EntityHandle` | `uuid()`, `type()`, `location()`, `isValid()`, `teleport(Location)`, `remove()` | 实时实体引用。 |
+| `ReadOnlyProperty<T>` | `isPresent()`, `get()`, `toOptional()` | 每次访问时都重新解析的属性视图。 |
+| `NumericProperty` | `isPresent()`, `get()`, `set(double)`, `toOptional()` | 数值视图。`set` 在访问服务器之前会检查输入是否为 NaN 或无穷值。 |
+
+句柄每次调用都会按标识符解析对象，所以同一个 `PlayerHandle` 能找到重新连接的玩家。目标缺失时，调用属性的 `get()`、写入或执行操作都会抛出 `NoSuchElementException`。仅获取属性视图不会触发目标解析。对于可能缺失的值，使用 `toOptional()`。`NumericProperty.toOptional()` 返回 `OptionalDouble`。
+
+`PlayerHandle.teleport` 和 `EntityHandle.teleport` 返回 Bukkit 报告的传送结果。`EntityHandle.remove()` 移除实体。目标不存在时，`EntityHandle.isValid()` 返回 false。
+
+## 线程约定
+
+| 操作 | 执行线程 |
+| --- | --- |
+| 工厂方法 | 任意线程 |
+| `filter`, `limit` | 任意线程（不执行查询） |
+| 实时选择的终端操作 | 全局线程 |
+| 对实时选择调用 `snapshot()` / `first()` | 全局线程 |
+| 快照选择或单值选择的操作 | 任意线程 |
+| 读取句柄的 `uuid()` 或获取属性访问器 | 任意线程 |
+| 检查句柄对应的对象是否存在、解析对象、执行操作以及读写属性 | 全局线程 |
+
+违反线程约定时会抛出错误码为 `ZERO-5005` 的 `ZeroException`。在 Folia 上同样需要全局线程，不会改用 REGION 或 ENTITY 亲和性。
+
+## 限制
+
+- 服务由 `Zero` 实例拥有，不提供静态查询工厂。
+- 不查询离线玩家，不加载区块，不隐式切换世界。
+- 谓词和消费者抛出的异常原样传播，已经产生的副作用不会回滚。
+- 这些接口未设计为供库外代码实现。
+
+[选择附近玩家并创建快照](/docs/guides/selection) · [API 参考](./index.mdx)
+
+<include cwd>content/generated-assets/api-catalog/zh-CN/selection.md</include>

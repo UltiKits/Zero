@@ -1,0 +1,7 @@
+{
+  "title": "项目资料",
+  "description": "兼容性、开发流程与项目历史。",
+  "root": true,
+  "pagesIndex": "index",
+  "pages": ["contributing", "build-and-gates", "architecture-rules", "repository-tree", "owners", "technical-debt", "ultitools-gap-audit", "error-codes", "deprecation", "benchmarks", "adrs", "releases", "design-record", "changelog", "docs-site"]
+}

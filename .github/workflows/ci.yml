@@ -54,7 +54,7 @@ jobs:
       - name: Add the structure report to the job summary
         if: always()
         run: |
-          REPORT="distribution/universal/target/structure-report.md"
+          REPORT="distribution/paper/target/structure-report.md"
           if [ -f "$REPORT" ]; then
             cat "$REPORT" >> "$GITHUB_STEP_SUMMARY"
           fi
@@ -67,12 +67,10 @@ jobs:
           if-no-files-found: warn
           retention-days: 7
           path: |
-            distribution/universal/target/structure-report.md
-            distribution/universal/target/structure-report.json
-            distribution/universal/target/UltiKits-Zero-*.jar
+            distribution/paper/target/structure-report.md
+            distribution/paper/target/structure-report.json
             distribution/paper/target/UltiKits-Zero-Paper-*.jar
-            distribution/folia/target/UltiKits-Zero-Folia-*.jar
-            distribution/universal/.flattened-pom.xml
+            distribution/paper/.flattened-pom.xml
 
   kernel-lane:
     name: Kernel lane (no Paper)
@@ -146,7 +144,7 @@ jobs:
         run: |
           ./mvnw -B -ntp -pl bootstrap -am dependency:tree -Dscope=compile \
             -DoutputFile=bootstrap-tree.txt
-          if grep -qE 'com\.ultikits:(data|bukkit|paper|folia):.*:(compile|runtime)' \
+          if grep -qE 'com\.ultikits:(data|bukkit|paper):.*:(compile|runtime)' \
               bootstrap/bootstrap-tree.txt; then
             cat bootstrap/bootstrap-tree.txt
             echo 'bootstrap must not depend on a data or platform implementation module.' >&2
@@ -154,7 +152,7 @@ jobs:
           fi
 
   sample-plugin:
-    name: Standalone sample plugin
+    name: Sample plugins and quick start
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -182,10 +180,22 @@ jobs:
       - name: Install the library locally
         run: ./mvnw -B -ntp -DskipTests -Djacoco.skip=true install
 
-      - name: Build the example against the published artifact
+      - name: Compile the three standalone samples
         run: |
           ./mvnw -B -ntp -f examples/zero-demo/pom.xml package
           ./mvnw -B -ntp -f examples/zero-demo-libraries/pom.xml package
+          ./mvnw -B -ntp -f examples/zero-plain/pom.xml package
+
+      - name: Build the shaded project from the quick start
+        run: |
+          python3 scripts/quickstart.py
+          unzip -q target/hello-zero.zip -d "$RUNNER_TEMP"
+          ./mvnw -B -ntp -f "$RUNNER_TEMP/hello-zero/pom.xml" package
+          jar tf "$RUNNER_TEMP/hello-zero/target/hello-zero-1.0.0.jar" > "$RUNNER_TEMP/hello-files"
+          for file in plugin.yml messages/en.yml com/example/hellozero/HelloCommand.class \
+            com/example/hellozero/HelloZero.class com/example/libs/hellozero/zero/Zero.class; do
+            grep -Fxq "$file" "$RUNNER_TEMP/hello-files"
+          done
 
   benchmarks:
     name: Benchmarks compile
