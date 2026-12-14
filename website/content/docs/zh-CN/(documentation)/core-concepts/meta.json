@@ -1,0 +1,6 @@
+{
+  "title": "核心概念",
+  "description": "API 背后的生命周期、资源所有权和线程约定。",
+  "pagesIndex": "index",
+  "pages": ["layers-and-slices", "lifecycle", "dependency-injection", "platform-and-access-modes", "runtime-and-threading", "errors-and-api-stability"]
+}

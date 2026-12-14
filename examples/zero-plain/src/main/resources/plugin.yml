@@ -1,0 +1,6 @@
+name: ZeroPlain
+version: 0.9.0
+main: com.example.zeroplain.PlainPlugin
+api-version: '1.21'
+author: UltiKits
+description: An ordinary JavaPlugin that adopts UltiKits Zero one declaration at a time.

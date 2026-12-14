@@ -1,451 +1,353 @@
 # Quick start
 
-Zero is a plain library, not a plugin. You add one coordinate for your server family, construct it in
-`onEnable`, and close it in `onDisable`. There is no `depend`, no `connect()` and no global singleton.
+Build a Paper plugin that answers `/hello Alex` with `Hello, Alex!`. You'll package Zero with the
+plugin, discover one command and load its greeting from a file you can edit after installation.
+If you already have a plugin, you can keep its main class and
+[register one command explicitly](../website/content/docs/en/%28documentation%29/getting-started/progressive-adoption.md).
 
 ## 1. Add the library
 
-Choose one artifact:
+Start with JDK 25, Maven and a test server matching the [requirements](../website/content/docs/en/%28documentation%29/getting-started/requirements.md).
+The example uses Paper, `UltiKits-Zero-Paper` and Maven Shade. Only your plugin JAR goes in
+`plugins/`. Zero has no plugin descriptor and needs no `depend` entry.
 
-| Artifact | Server | Platform entry |
+### Choose one distribution
+
+| Target | Artifact in group `com.ultikits` | Import for your main class |
 | --- | --- | --- |
-| `UltiKits-Zero` | Paper and Folia (auto-detected) | `UniversalPlatform.create(this)` |
-| `UltiKits-Zero-Paper` | Paper | `new PaperPlatform(this)` |
-| `UltiKits-Zero-Folia` | Folia | `new FoliaPlatform(this)` |
+| Paper and Folia | `UltiKits-Zero-Paper` | `com.ultikits.zero.platform.paper.ZeroPlugin` |
 
-Shade the chosen artifact into your plugin:
+`UltiKits-Zero-Paper` is the one published coordinate, and it serves both server families. It
+selects the adapter when your plugin starts, so the artifact and the import stay the same for a
+Folia build. A plugin targeting Folia must also meet
+[Folia's threading requirements](../website/content/docs/en/%28documentation%29/advanced/folia-and-regions.md)
+before declaring `folia-supported: true` in its descriptor.
+
+### Resolve the dependency
+
+These examples target Zero `0.9.0`. If you are working from this checkout or your repository
+cannot resolve that version, run the following command **from the Zero repository root** with
+JDK 25. It installs the artifact into your local Maven repository.
+
+```bash
+./mvnw -B -ntp install
+```
+
+A local install works for compiling and shading. Paper's server-side resolver has its own cache
+and repository settings, independent of your developer machine's `~/.m2`.
+
+### Generate the example from this checkout
+
+If you have Python 3, run `python3 scripts/quickstart.py` from the Zero repository root.
+The [script](../scripts/quickstart.py) collects the five files below from this page and adds the
+MIT notice. Extract `target/hello-zero.zip` **outside the checkout** to keep your edits safe from
+Maven's `clean` phase. Open the extracted `hello-zero/pom.xml` and continue at
+[Build and verify](#build-and-verify). You can also create the same files manually.
+
+### Package Zero with Maven Shade
+
+In a separate `hello-zero/` directory, create this `pom.xml`. The default compile scope includes
+Zero in the shaded plugin. The server provides the Paper API and Adventure at runtime.
+
+<!-- hello-zero: pom.xml -->
 
 ```xml
-<dependency>
-  <groupId>com.ultikits</groupId>
-  <artifactId>UltiKits-Zero</artifactId>
-  <version>0.5.0</version>
-  <scope>compile</scope>
-</dependency>
+<project xmlns="http://maven.apache.org/POM/4.0.0">
+  <modelVersion>4.0.0</modelVersion>
+  <groupId>com.example</groupId>
+  <artifactId>hello-zero</artifactId>
+  <version>1.0.0</version>
+
+  <properties>
+    <maven.compiler.release>25</maven.compiler.release>
+    <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+  </properties>
+
+  <repositories>
+    <repository>
+      <id>papermc</id>
+      <url>https://repo.papermc.io/repository/maven-public/</url>
+    </repository>
+  </repositories>
+
+  <dependencies>
+    <dependency>
+      <groupId>com.ultikits</groupId>
+      <artifactId>UltiKits-Zero-Paper</artifactId>
+      <version>0.9.0</version>
+    </dependency>
+    <dependency>
+      <groupId>io.papermc.paper</groupId>
+      <artifactId>paper-api</artifactId>
+      <version>26.3.build.258-stable</version>
+      <scope>provided</scope>
+    </dependency>
+  </dependencies>
+
+  <build>
+    <plugins>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-compiler-plugin</artifactId>
+        <version>3.16.0</version>
+        <configuration>
+          <parameters>true</parameters>
+        </configuration>
+      </plugin>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-shade-plugin</artifactId>
+        <version>3.6.2</version>
+        <executions>
+          <execution>
+            <phase>package</phase>
+            <goals><goal>shade</goal></goals>
+            <configuration>
+              <createDependencyReducedPom>false</createDependencyReducedPom>
+              <relocations>
+                <relocation>
+                  <pattern>com.ultikits.zero</pattern>
+                  <shadedPattern>com.example.libs.hellozero.zero</shadedPattern>
+                </relocation>
+              </relocations>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
+    </plugins>
+  </build>
+</project>
 ```
 
-Relocate `com.ultikits.zero` if you shade; never relocate Adventure, Gson, SnakeYAML or Paper types.
+Keep the relocated package outside the plugin's scan prefix. Leave JAR minimization disabled
+so classes discovered by annotation survive packaging. Avoid relocating Paper, Adventure,
+SnakeYAML or Gson. Include Zero's [MIT notice](../LICENSE) when distributing a bundled copy.
 
-Or let Paper resolve it before `onEnable`:
+Create `src/main/resources/plugin.yml` with the following contents. Zero registers the command
+itself, so leave out `commands`.
+
+<!-- hello-zero: src/main/resources/plugin.yml -->
 
 ```yaml
-name: MyPlugin
-main: com.example.myplugin.MyPlugin
+name: HelloZero
+main: com.example.hellozero.HelloZero
 version: '1.0.0'
 api-version: '1.21'
-libraries:
-  - com.ultikits:UltiKits-Zero:0.5.0
 ```
 
-Choose exactly one access mode: shade **or** `libraries`, never both. The first `libraries` start
-needs network access; later starts use Paper's cache.
+**Using Shade?** Continue to [Create the plugin](#2-create-the-plugin). The following two options
+are for plugins that let Paper load Zero separately. Choose only one loading method per plugin.
+
+### Paper libraries
+
+Use this option when the exact coordinate is available from Paper's configured Maven mirror and
+the server can reach it on the first start. Remove `maven-shade-plugin` from the POM above and add
+`<scope>provided</scope>` to the Zero dependency. Append these lines at the top level of `plugin.yml`.
+
+```yaml
+libraries:
+  - com.ultikits:UltiKits-Zero-Paper:0.9.0
+```
+
+Paper resolves the library before the plugin main class loads. A resolution failure there prevents
+`onEnable()` from running. See the [libraries example](../examples/zero-demo-libraries/README.md)
+for a minimal classpath check.
+
+### Paper plugin loader
+
+For a plugin already using `paper-plugin.yml`, set Zero to `provided` and omit Shade as in
+the libraries example. Use the four descriptor fields from the Shade example in `src/main/resources/paper-plugin.yml`
+and add a `loader` field. Keep only this descriptor and omit `libraries`.
+
+```yaml
+loader: com.example.loader.ZeroLoader
+```
+
+Add `src/main/java/com/example/loader/ZeroLoader.java`. Paper loads this class before Zero is
+available. Use only the server's loader APIs here. The resolver needs both a repository and the
+exact same coordinate used to compile the plugin.
+
+```java
+package com.example.loader;
+
+import io.papermc.paper.plugin.loader.PluginClasspathBuilder;
+import io.papermc.paper.plugin.loader.PluginLoader;
+import io.papermc.paper.plugin.loader.library.impl.MavenLibraryResolver;
+import org.eclipse.aether.artifact.DefaultArtifact;
+import org.eclipse.aether.graph.Dependency;
+import org.eclipse.aether.repository.RemoteRepository;
+
+public final class ZeroLoader implements PluginLoader {
+    @Override
+    public void classloader(PluginClasspathBuilder builder) {
+        MavenLibraryResolver resolver = new MavenLibraryResolver();
+        resolver.addRepository(new RemoteRepository.Builder(
+                "central", "default", MavenLibraryResolver.MAVEN_CENTRAL_DEFAULT_MIRROR).build());
+        resolver.addDependency(new Dependency(
+                new DefaultArtifact("com.ultikits:UltiKits-Zero-Paper:0.9.0"), null));
+        builder.addLibrary(resolver);
+    }
+}
+```
+
+This option uses Paper's experimental loader API. Test resolution on a clean server with the
+intended mirror before distributing the plugin. The [compatibility policy](../COMPATIBILITY.md)
+covers class loading and relocation.
 
 ## 2. Create the plugin
 
-```java
-public final class MyPlugin extends ZeroPlugin {
-    @Override
-    protected Platform platform() {
-        return UniversalPlatform.create(this);   // or new PaperPlatform(this) / new FoliaPlatform(this)
-    }
+Use the POM and **one** plugin descriptor from [Add the library](#1-add-the-library).
+The following files complete the shaded `HelloZero` example.
 
-    @Override
-    protected void configure(ZeroBuilder builder) {
-        builder.scan("com.example.myplugin")     // required: your own package
-                .messages("messages")            // optional: catalog directory
-                .data("data")                    // optional: JSON directory
-                .localeFallback(Locale.US);      // optional
-    }
-}
+```text
+hello-zero/
+├── pom.xml
+└── src/main/
+    ├── java/com/example/hellozero/
+    │   ├── HelloZero.java
+    │   └── HelloCommand.java
+    └── resources/
+        ├── plugin.yml
+        └── messages/en.yml
 ```
 
-`platform()` is called once on the server thread; the returned `Platform` creates every adapter the
-composition root needs. `scan` only reads your plugin's JAR. `enable()` runs
-`DISCOVER → VALIDATE → ACTIVATE`; declaration errors are aggregated into one `ZeroException` and roll activation back. `onDisable` closes the
-instance: listeners, tasks and the data store are released in reverse order.
+### Write the greeting
 
-Anything available from `Zero`:
+Add `src/main/resources/messages/en.yml`. The file name selects English, and the nested keys
+form the path `hello.greeting`. The command supplies the value of `<name>`.
 
-| Accessor | Returns |
-| --- | --- |
-| `zero.config(MyConfig.class)` | the bound `@ConfigFile` model |
-| `zero.data(Order.class)` | the `Repository<Order, String>` |
-| `zero.dataStore()` | the store for `transaction(...)` and `flush()` |
-| `zero.messages()` | the message facade |
-| `zero.items()` | the item renderer |
-| `zero.ui()` | menus and dialogs |
-| `zero.scheduler()` | tick-based scheduling |
-| `zero.plugin()` / `zero.logger()` | the host plugin and its logger |
-
-Components receive the same objects by constructor injection.
-
-## 3. Messages and locales
-
-Catalogs live in `plugins/MyPlugin/messages/<locale>.yml` as flat nested YAML:
+<!-- hello-zero: src/main/resources/messages/en.yml -->
 
 ```yaml
-shop:
-  bought: "<green>Bought <white><item></white> for <gold><price></gold>."
-  cooldown: "<red>Wait <seconds>s before using this again."
+hello:
+  greeting: "<green>Hello, <name>!</green>"
 ```
 
-```java
-messages.send(player, messages.key("shop.bought"),
-        Arg.string("item", item.name()),
-        Arg.number("price", price));
-```
+### Prepare the catalog before activation
 
-- `Text.plain` never parses MiniMessage; `Text.parsed` is for trusted templates; `Text.key` resolves
-  in the catalog at render time. `Text.of(key, args...)` and `Text.parsed(template, args...)` carry
-  arguments with the value, which is what item names, lore and stored labels need:
-  `Text.of(messages.key("shop.price"), Arg.number("price", price))`.
-- `send` renders once per recipient, so `messages.send(server, key)` localizes per player.
-- `forEachRecipient`, `sendActionBar` and `sendOrDefault` cover broadcasts, action bars and fallback
-  text. `render(text, locale, args...)` renders in an explicit locale when no audience is available.
-- `messages.sendTitle(player, messages.key("shop.title"), messages.key("shop.subtitle"))` shows a
-  title and subtitle in the recipient's language; the default fade times are 0.5 s in, 3 s stay and
-  1 s out. `messages.has(key)` reports whether a catalog path exists before you pick a fallback.
-- A missing key renders as `namespace:path` and logs one warning per key and locale; it never throws.
-- To store a language per player, install a `LocaleResolver`:
+In `src/main/java/com/example/hellozero/HelloZero.java`, extend `ZeroPlugin`. The default scan
+includes `com.example.hellozero` and its subpackages in this JAR.
+`configure` runs before activation, so it can copy the catalog before the command requests
+`Messages`. The existence check preserves the operator's edits across restarts.
+
+<!-- hello-zero: src/main/java/com/example/hellozero/HelloZero.java -->
 
 ```java
-builder.localeResolver(audience ->
-        audience instanceof Player player ? languages.getOrDefault(player.getUniqueId(), Locale.US)
-                : Locale.US);
-```
+package com.example.hellozero;
 
-## 4. Commands
+import com.ultikits.zero.ZeroBuilder;
+import com.ultikits.zero.platform.paper.ZeroPlugin;
+import java.io.File;
 
-```java
-@Command(name = "shop", aliases = {"s"}, permission = "shop.use", description = "Buy and sell")
-public final class ShopCommand {
-    private final ShopService shops;
-
-    public ShopCommand(ShopService shops) {
-        this.shops = shops;
-    }
-
-    @Subcommand("buy <item> [amount]")
-    @Cooldown(3)
-    public void buy(Player player,
-                    @Arg(value = "item", suggest = "materials") Material item,
-                    @Arg(value = "amount", defaultValue = "1") int amount) {
-        shops.buy(player, item, amount);
-    }
-
-    @Subcommand(value = "reload", requireOp = true)
-    public void reload(CommandSender sender) {
-        shops.reload();
-    }
-
-    @Subcommand("sell <item>")
-    @Async
-    public void sell(@Sender Player player, @Arg("item") Material item) {
-        shops.sell(player, item);
-    }
-
-    @Subcommand("give <target> <item>")
-    public void give(CommandSender sender,
-                     @Arg("target") Player target,
-                     @Arg(value = "item", suggest = "materials") Material item) {
-        target.getInventory().addItem(new ItemStack(item));
-    }
-}
-```
-
-- Built-in argument types: `String`, `int`/`long`/`double`/`float`, `boolean`, enums, `UUID`,
-  `Player`, `OfflinePlayer`, `World`, `Material`, `NamespacedKey`, `Duration`, `Ticks`, `Text` and
-  `String[]` (greedy, last).
-- Built-in suggestion keys: `players`, `worlds`, `materials`, `booleans`; add your own with
-  `builder.suggestion("homes", (sender, prefix) -> ...)`.
-- Register custom argument types with `builder.argument(MyType.class, parser)`.
-- An unannotated `CommandSender` subtype is inferred as the sender: `Player` makes the route
-  player-only, `ConsoleCommandSender` makes it console-only, and `CommandSender` accepts both.
-  `@Sender` remains available for explicitness; `@Arg` always wins, so `@Arg Player target` is a
-  target argument rather than the sender.
-- `@Cooldown` is per sender and route, and is stamped only after the arguments bind, so a typo does
-  not lock the sender out. A declaration takes either a literal number of seconds or a provider key:
-
-```java
-@Subcommand("buy <item>")
-@Cooldown(key = "cooldowns.buy")
-public void buy(Player player, @Arg("item") Material item) { ... }
-```
-
-```java
-builder.cooldown("cooldowns.buy", () -> config.buyCooldown());
-```
-
-  The provider is read on every invocation, so a reload takes effect immediately; a value of zero or
-  less disables the cooldown.
-- `@UsageLimit` refuses a second invocation while one is in flight instead of queueing it:
-  `Scope.SENDER` per sender and `Scope.ALL` across senders (console included). The refusal sends
-  `command.busy`, returns immediately and never blocks the server thread:
-
-```java
-@Subcommand("rebuild")
-@UsageLimit(UsageLimit.Scope.ALL)
-public void rebuild(CommandSender sender) { ... }
-```
-- No-argument invocation and `/shop help` print the generated help. If you declare a `help` route,
-  it takes precedence over the generated help.
-- A failing command method is logged with `ZERO-1106` and the sender receives `command.error`.
-- Commands are registered through the command map; you do not edit `plugin.yml`.
-
-## 5. Configuration
-
-```java
-@ConfigFile("config.yml")
-public final class ShopConfig extends ConfigModel {
-    @Entry(path = "shop.enabled", comment = "Enable the shop.")
-    private boolean enabled = true;
-
-    @Entry(path = "shop.max-items")
-    @Range(min = 1, max = 64)
-    private int maxItems = 16;
-
-    @Entry(path = "shop.owner")
-    private UUID owner = UUID.randomUUID();
-
-    @Entry(path = "shop.timeout")
-    private Duration timeout = Duration.ofSeconds(30);
-}
-```
-
-Supported field types: `String`, `boolean`, numeric primitives and wrappers, enums, `UUID`,
-`Duration` (`30s`, `5m`, `2h`, `3d` or ISO-8601), `Material`, `NamespacedKey`, `World` and
-`List<T>`/`Set<T>` of those scalar types.
-Missing keys are appended with their comments; existing comments and unknown keys survive. All
-field errors are reported together with `file:path` locations, and no field or file is changed when
-any of them fails. `config.reload()` re-reads the file and keeps the previous snapshot when
-validation fails.
-
-To bind an application type, register a `ConfigConverter`; it applies to a scalar field and to the
-elements of `List<T>`/`Set<T>`:
-
-```java
-builder.converter(Money.class, new ConfigConverter<Money>() {
+public final class HelloZero extends ZeroPlugin {
     @Override
-    public Money read(Object raw) {
-        return Money.parse(String.valueOf(raw));
-    }
-
-    @Override
-    public Object write(Money value) {
-        return value.toString();
-    }
-});
-```
-
-`config.save()` writes the current field values back. It validates every entry first, then replaces
-existing values in place (comments and unknown keys survive) and appends missing keys; a failed
-validation writes nothing.
-
-`zero.reload()` reloads the catalog and every bound configuration in one call, returning a
-`ReloadReport` with the counts and every failure:
-
-```java
-ReloadReport report = zero.reload();
-if (!report.successful()) {
-    report.failures().forEach(failure -> sender.sendMessage(failure.format()));
-}
-```
-
-## 6. Data
-
-```java
-@Table("orders")
-public final class Order extends Entity<String> {
-    @Column("player_id") private String playerId;
-    @Column("item")      private String item;
-    @Column("amount")    private int amount;
-
-    public Order() {}
-}
-
-Repository<Order, String> orders = zero.data(Order.class);
-orders.save(new Order());
-
-Page<Order> page = orders.page(
-        Query.where("player_id", playerId)
-                .and("amount", Query.Op.GREATER_OR_EQUAL, 2)
-                .orderBy("amount", false),
-        0,
-        10);
-```
-
-- `Query` combines equality (`where/and` or `Op.EQUAL`) with `NOT_EQUAL`, `GREATER`,
-  `GREATER_OR_EQUAL`, `LESS`, `LESS_OR_EQUAL`, `IN` and `LIKE`. Equality uses the in-memory index;
-  the other operators scan the table. `LIKE` is case-insensitive and uses `%` for any sequence and
-  `_` for one character.
-- `Query.limit(n)` and `Query.offset(n)` narrow the result after filtering and ordering. `page`
-  pages inside that window, `count` ignores it and `deleteAll(query)` respects it.
-- `find`, `findFirst`, `exists`, `saveAll`, `deleteAll(Query)` and `deleteAll()` are available on
-  every repository; `findFirst` honors query ordering.
-- Multi-table atomic writes go through the store:
-
-```java
-zero.dataStore().transaction(tx -> {
-    orders.save(order);
-    wallets.save(wallet);
-});
-```
-
-The callback commits when it returns and rolls back when it throws. A table opened for the first
-time through `zero.data(...)` inside the callback joins the same transaction. `flush()` waits for
-the writer; `close()` flushes synchronously.
-
-## 7. Items
-
-```java
-ItemSpec spec = Items.builder(Material.DIAMOND_SWORD)
-        .name(Text.parsed("<gold>Blade of Zero"))
-        .lore(Text.plain("Right-click to open the shop."))
-        .marker("shop:blade")
-        .build();
-
-ItemStack stack = zero.items().render(spec);
-```
-
-- `ItemSpec` is immutable; the controlled data-component allowlist is `max_stack_size`,
-  `max_damage`, `damage`, `enchantment_glint_override`, `item_model`, `tooltip_style` and
-  `unbreakable`. `addLore(...)` appends without replacing the existing lines.
-- `Items.read(stack)` rebuilds the spec from the JSON snapshot; `ItemMarker.forPlugin(plugin)` scopes
-  the marker keys to your plugin. `spec.toBuilder()` derives a modified spec without rebuilding
-  every field.
-- Persist an arbitrary stack with:
-
-```java
-String encoded = Items.encode(stack);     // Base64 of Paper's NBT bytes
-ItemStack decoded = Items.decode(encoded);
-```
-
-The payload is versioned NBT that Paper migrates; it is not a cross-server protocol.
-
-## 8. UI
-
-Chest menus:
-
-```java
-Menu menu = Menu.builder(Text.parsed("<dark_gray>Shop"), 3)
-        .button(13, Button.of(Items.builder(Material.EMERALD)
-                        .name(Text.parsed("<green>Buy")).build(),
-                player -> shops.buy(player, Material.DIAMOND, 1)))
-        .button(14, Button.of(Items.builder(Material.HOPPER).build(),
-                (player, click) -> shops.stack(player, click == ClickKind.RIGHT ? 64 : 1)))
-        .build();
-
-zero.ui().open(player, menu);
-```
-
-- `Button.of(...)` clicks are cancelled and the menu is closed before the action runs.
-- `Button.refresh(...)` keeps the menu open while its action runs, which is what an action that calls
-  `UiService.update` needs. `Menu.Builder.fill(icon)` fills every unused slot with an inert
-  refreshing button.
-- `Menu.Builder.onClose(action)` runs once when the player closes the menu, quits, or the plugin
-  closes it explicitly. It is not called for the in-place refresh, and not during plugin shutdown.
-- `UiService.update(player, menu)` re-renders the open menu in place (same row count); a different
-  size or no open menu reopens it, and the title cannot change in place. `isOpen(player)` and
-  `current(player)` inspect the session.
-- `PagedMenu` handles the common list case without hand-written page math:
-
-```java
-PagedMenu<Kit> kits = PagedMenu.builder(Text.parsed("<dark_gray>Kits"), 6, kitList)
-        .icon(kit -> Items.builder(kit.icon()).name(Text.plain(kit.name())).build())
-        .onSelect((player, kit) -> give(player, kit))
-        .build();
-kits.open(zero.ui(), player, 0);
-```
-
-  The first `rows - 1` rows hold entries and the last row holds previous/next navigation. Pages are
-  clamped, navigation updates in place, and an empty list still yields one empty page.
-- Dialogs: `zero.ui().notice(...)`, `zero.ui().confirm(...)`, `zero.ui().form(...)`.
-  `Form.Builder.onCancel(action)` runs when the cancel button is pressed; a blank required field
-  re-prompts instead of cancelling.
-- Forms support text, toggle, number-range and single-choice inputs; answers arrive as strings:
-
-```java
-Form.builder(Text.plain("Configure"))
-        .text("name", Text.plain("Name"), true)
-        .toggle("enabled", Text.plain("Enabled"), true)
-        .number("amount", Text.plain("Amount"), 1, 64, 1, 8)
-        .onSubmit(answers -> { /* "true", "8", ... */ })
-        .build();
-```
-
-## 9. Scheduling and listeners
-
-```java
-zero.scheduler().runLater(Ticks.ofSeconds(1), () -> player.sendMessage(Text.plain("1s")));
-zero.scheduler().runRepeating(Ticks.of(20), Ticks.of(20), task -> {
-    if (done()) {
-        task.cancel();
-    }
-});
-
-@Component
-public final class JoinListener implements Listener {
-    @PostConstruct
-    void init() {
-        // dependencies are injected before this runs
-    }
-
-    @EventHandler
-    public void onJoin(PlayerJoinEvent event) {
-        event.getPlayer().sendMessage(Text.plain("Welcome"));
-    }
-}
-
-@Component
-public final class Heartbeat {
-    @Scheduled(delay = 20, period = 200)
-    void tick() {
-        // every 10 seconds
-    }
-}
-
-@Component
-public final class Restock {
-    @Scheduled(periodKey = "shop.restock")
-    void tick() {
-        // the period comes from configuration
+    protected void configure(ZeroBuilder builder) {
+        String path = "messages/en.yml";
+        if (!new File(getDataFolder(), path).exists()) {
+            saveResource(path, false);
+        }
     }
 }
 ```
 
-A `periodKey`/`delayKey` resolves through `builder.scheduleTicks(key, zero -> ...)`; the callback
-receives the running instance, so it can read a bound model:
-`builder.scheduleTicks("shop.restock", zero -> zero.config(ShopConfig.class).restockTicks())`.
-`Zero.reload()` restarts key-bound tasks with the new timing.
+The platform reads catalogs from the plugin data directory. Packaging a resource in the JAR
+alone leaves it invisible to the catalog loader. `configure` is optional for plugins that have
+no setup work or extra declarations. Use `builder.scan("com.example.shared")` here to add another
+package in the same JAR, or [declare classes explicitly](../website/content/docs/en/%28documentation%29/getting-started/progressive-adoption.md).
 
-Every task and listener is owned by the `Zero` instance and released on `close()`. After close, new
-work fails with `ZERO-5002`. An `@Async` command must schedule server-state work through
-`zero.scheduler().sync(...)`, which returns the scheduled `TaskHandle`.
+### Register a command by annotation
 
-A component field marked `@PlayerCache` loses the quitting player's entries automatically:
+Save the following top-level class as `src/main/java/com/example/hellozero/HelloCommand.java`.
+Zero supplies the constructor's `Messages` instance, infers the sender from `CommandSender` and
+binds the required `<name>` argument. A name is ordinary text, so the player named in the command
+doesn't have to be online.
+
+<!-- hello-zero: src/main/java/com/example/hellozero/HelloCommand.java -->
 
 ```java
-@Component
-public final class ShopSessions {
-    @PlayerCache private final Map<UUID, Session> sessions = new ConcurrentHashMap<>();
+package com.example.hellozero;
+
+import com.ultikits.zero.api.text.Messages;
+import com.ultikits.zero.kernel.command.annotation.Arg;
+import com.ultikits.zero.kernel.command.annotation.Command;
+import com.ultikits.zero.kernel.command.annotation.Subcommand;
+import org.bukkit.command.CommandSender;
+
+@Command(name = "hello", description = "Greet someone")
+public final class HelloCommand {
+    private final Messages messages;
+
+    public HelloCommand(Messages messages) {
+        this.messages = messages;
+    }
+
+    @Subcommand("<name>")
+    public void hello(CommandSender sender, @Arg("name") String name) {
+        messages.send(sender, "hello.greeting",
+                com.ultikits.zero.kernel.text.Arg.string("name", name));
+    }
 }
 ```
 
-Supported shapes are `Map<UUID, ?>`, `Set<UUID>` and `Map<?, UUID>`; the field must be initialized
-and must not be replaced after activation. The cache is memory-only.
+The two `Arg` types have different jobs. The command annotation reads the argument. The text
+placeholder inserts its value literally, which prevents player input from becoming MiniMessage tags.
 
-## 10. When something is wrong
+### Build and verify
 
-- Activation errors are aggregated: read the `ZERO-*` codes, fix the declarations, restart.
-- Runtime errors carry a code and are logged with context; command failures also send a short receipt
-  to the sender.
-- `docs/error-codes/README.md` is the code catalog; `COMPATIBILITY.md` lists the reserved framework
-  message keys.
-- `/reload` makes old commands inert; restart after changing the command tree.
+Run these commands from `hello-zero/`. If you only have the Zero checkout's Maven wrapper, replace
+`mvn` with the path to its `mvnw` script.
 
-## 11. Next steps
+```bash
+mvn --version
+mvn -B -ntp clean package
+jar tf target/hello-zero-1.0.0.jar
+```
 
-- [Cookbook](cookbook.md) — pagination, item persistence, transactions and per-player language.
-- [Migration from UltiTools](migration/ultitools.md) — the compiling mapping table.
-- [COMPATIBILITY.md](../COMPATIBILITY.md) — what is promised; [PROJECT.md](../PROJECT.md) — the
-  contribution gates.
+1. Check Maven reports Java 25. The JAR should contain the descriptor, `messages/en.yml` and both
+   plugin classes. With Shade it also contains `com/example/libs/hellozero/zero/Zero.class`.
+2. Stop the test server and copy **only** `target/hello-zero-1.0.0.jar` into `plugins/`.
+   Skip the `original-` JAR that Shade retains.
+3. Start Paper. Find the `[UltiKits Zero] Scanned` line and check that it reports one command
+   with one route. Check that `plugins/HelloZero/messages/en.yml` exists.
+4. Run `hello Alex` in the console or `/hello Alex` in game. The sender should see
+   **Hello, Alex!**. Run `/hello help` to see the generated usage.
+5. Change the greeting in the server's copy of `en.yml` and restart. The next greeting should
+   use your edit. Changing the command tree also requires a restart.
+
+### Troubleshoot the first run
+
+| Symptom | Check |
+| --- | --- |
+| Maven cannot resolve `com.ultikits` | Install this checkout locally with the same Maven settings used to build the plugin. |
+| `NoClassDefFoundError` for a Zero class | With Shade, inspect the packaged JAR and remove `provided` from Zero. With Paper resolution, check the server log, mirror and version. |
+| `ZeroPlugin` cannot be resolved | Use `com.ultikits.zero.platform.paper.ZeroPlugin` and keep `UltiKits-Zero-Paper` on the compile classpath. |
+| No commands were found | Put `HelloCommand` in the scanned package as a top-level class. An ordinary `JavaPlugin` needs an explicit declaration or scan. |
+| `ZERO-1101` at startup | Remove duplicate command definitions from the descriptor or choose a root name unused by other plugins. |
+| `ZERO-1102` at startup | Make the route a public instance method returning `void`. |
+| A key appears in chat or `ZERO-5004` is logged | Check the file in `plugins/HelloZero/messages/`, its YAML indentation and the exact key path. |
+
+Read all the diagnostics inside an activation failure before restarting. See
+[troubleshooting](../website/content/docs/en/%28documentation%29/getting-started/troubleshooting.md) for the next checks and the
+[error catalog](error-codes/README.md) for code-specific fixes.
+
+### Extend the plugin
+
+`ZeroPlugin` owns activation and shutdown. Use `onZeroEnabled(Zero)` for work that needs a running
+instance and `onZeroDisabled(Zero)` for cleanup. The latter receives the instance directly because
+the `zero()` accessor has already been cleared. In commands and components, prefer constructor
+injection. Zero initializes each service when a declaration or accessor first needs it.
+
+| Goal | Follow-up |
+| --- | --- |
+| Add permissions, cooldowns or suggestions | [Commands](../website/content/docs/en/%28documentation%29/guides/commands.md) |
+| Validate YAML, save changes and reload bound models | [Configuration](../website/content/docs/en/%28documentation%29/guides/configuration.md) |
+| Localize greetings, titles and action bars | [Messages](../website/content/docs/en/%28documentation%29/guides/messages.md) |
+| Save player records or combine writes in a transaction | [Data](../website/content/docs/en/%28documentation%29/guides/data.md) |
+| Build an item, menu or form | [Items](../website/content/docs/en/%28documentation%29/guides/items.md) and [Menus and dialogs](../website/content/docs/en/%28documentation%29/guides/menus-and-dialogs.md) |
+| Run delayed tasks or register listeners | [Scheduling](../website/content/docs/en/%28documentation%29/guides/scheduling.md) |
+| Return asynchronous work to a player's context | [Scheduling](../website/content/docs/en/%28documentation%29/guides/scheduling.md) and [Execution contexts](../website/content/docs/en/api-reference/execution.mdx) |
+| Watch state or load values asynchronously | [Signals](../website/content/docs/en/%28documentation%29/guides/signals.md) |
+| Find players, entities or loaded chunks | [Selection](../website/content/docs/en/%28documentation%29/guides/selection.md) |
+| Keep an existing `JavaPlugin` lifecycle | [Incremental adoption](../website/content/docs/en/%28documentation%29/getting-started/progressive-adoption.md) |
+| Port an UltiTools module | [Migration guide](migration/ultitools.md) |
+| Combine several features | [Cookbook](cookbook.md) |

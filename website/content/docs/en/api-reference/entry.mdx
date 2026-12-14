@@ -1,0 +1,119 @@
+---
+title: "Entry and runtime"
+description: "Zero, ZeroBuilder, ZeroPlugin, the Platform SPI and the platform factories."
+---
+
+Use `ZeroPlugin` for managed lifecycle and package discovery. For manual setup, call
+`Zero.builder(this, PaperPlatform.create(this))`, declare the classes you need and keep the `Zero`
+returned by `enable()`. The one-argument `Zero.builder(plugin)` remains for a plain `JavaPlugin`
+that implements `PlatformFactory`.
+
+## `Zero`
+
+`com.ultikits.zero.Zero` — final class, one instance per plugin.
+
+| Member | Returns | Notes |
+| --- | --- | --- |
+| `static builder(JavaPlugin plugin)` | `ZeroBuilder` | Progressive entry for a plugin that implements `PlatformFactory`; `ZeroPlugin` does not need it (`@since 0.8.0`). |
+| `static builder(JavaPlugin plugin, Platform platform)` | `ZeroBuilder` | Explicit platform; used by `ZeroPlugin`, custom platforms and tests. |
+| `ui()` | `UiService` | Menus, pagination, dialogs; the first call must be on the global thread (`@since 0.8.0`). |
+| `scheduler()` | `Scheduler` | Tasks owned by this instance. |
+| `executors()` | `ExecutionService` | Global, async, region and entity contexts (`@since 0.9.0`). |
+| `selection()` | `SelectionService` | Live selections and handles (`@since 0.6.0`). |
+| `signals()` | `SignalScope` | Root reactive scope (`@since 0.7.0`). |
+| `config(Class<T>)` | `T extends ConfigModel` | The bound `@ConfigFile` model; an undiscovered model is bound on demand on the global thread (`@since 0.8.0`). |
+| `dataStore()` | `DataStore` | Transactions and `flush()`; created on first use on the global thread. |
+| `data(Class<T>)` | `Repository<T, ID>` | Opens and loads the table on first access. |
+| `messages()` | `Messages` | Catalog facade. |
+| `items()` | `ItemRenderer` | Item renderer. |
+| `plugin()` / `logger()` | `JavaPlugin` / `Logger` | The host plugin and its logger. |
+| `isRunning()` | `boolean` | False before activation and after close. |
+| `reload()` | `ReloadReport` | Catalogs, bound configs and key-bound schedules. |
+| `close()` | `void` | Idempotent; `GLOBAL` thread; after close, work fails with `ZERO-5002`. |
+
+The runtime and scheduler are created eagerly. Other services initialize on first use. `ui()`, `data()`/`dataStore()` and an undiscovered
+`config(T)` require the global thread for that first call; `messages()`, `items()`, `selection()`,
+`signals()` and `executors()` may initialize on the calling thread. After close, work fails with `ZERO-5002`. Prefer
+constructor injection inside components; the accessors exist for code that has no component to
+inject into.
+
+## `ZeroBuilder`
+
+`com.ultikits.zero.ZeroBuilder` — single use. `ZeroPlugin` creates and enables one for you; a manual
+lifecycle calls `Zero.builder(plugin, platform)`, or `Zero.builder(plugin)` when the plugin
+implements `PlatformFactory`.
+
+| Method | Purpose |
+| --- | --- |
+| `scan(String prefix)` | Adds a package prefix to the plugin-JAR scan; optional and additive since `0.8.0`. |
+| `command(Class<?>)` | Declares one `@Command` class without a scan (`@since 0.8.0`). |
+| `component(Class<?>)` | Declares one `@Component`/`@Service` class without a scan (`@since 0.8.0`). |
+| `config(Class<? extends ConfigModel>)` | Declares one `@ConfigFile` model and binds it during activation (`@since 0.8.0`). |
+| `messages(String dir)` / `data(String dir)` | Catalog and data directories, relative to the plugin data folder. |
+| `itemRenderer(ItemRenderer)` | Replaces the default renderer. |
+| `localeFallback(Locale)` / `localeResolver(LocaleResolver)` | Fallback locale and per-recipient locale strategy. |
+| `dataFlushTimeout(Duration)` | Positive time limit for `flush()`, including commit. Defaults to five seconds. Shutdown writes synchronously. |
+| `argument(Class<T>, ArgumentType<T>)` | Registers a command argument type. |
+| `suggestion(String, SuggestionProvider)` | Registers a tab-completion key. |
+| `cooldown(String, IntSupplier)` | Registers a cooldown provider key (seconds). |
+| `scheduleTicks(String, ToIntFunction<Zero>)` | Registers a schedule provider key (ticks). |
+| `converter(Class<T>, ConfigConverter<T>)` | Registers a configuration converter. |
+| `enable()` | Runs `DISCOVER → VALIDATE → ACTIVATE` and returns the `Zero`; no scan and no declaration is a valid idle instance; `GLOBAL`. |
+
+Duplicate parser or converter types and duplicate provider keys within a registry throw
+`IllegalArgumentException`. Suggestion, cooldown and schedule keys match `[a-z0-9_.-]+`. Explicit declarations and scanned classes are merged by class name, so a class
+found twice is installed once. `enable()` aggregates declaration errors into one `ZeroException`.
+
+## `ZeroPlugin`
+
+`com.ultikits.zero.platform.paper.ZeroPlugin` — abstract `JavaPlugin` subclass.
+
+| Member | Notes |
+| --- | --- |
+| `final onEnable()` | Builds and enables the instance, then calls `onZeroEnabled`. |
+| `final onDisable()` | Calls `onZeroDisabled`, then closes the instance. |
+| `protected platform()` | Returns `PaperPlatform.create(this)` by default; override to supply a custom platform. |
+| `protected configure(ZeroBuilder)` | Optional. Zero adds the main-class package prefix before this hook. The scan runs later in `enable()`. |
+| `protected onZeroEnabled(Zero)` / `onZeroDisabled(Zero)` | Hooks that may throw; a throw during enable closes the instance. |
+| `protected final zero()` | Available after activation and cleared before `onZeroDisabled`. Use the hook argument during shutdown. |
+
+The default `platform()` selects the Paper or Folia runtime backend for the running server, so a
+subclass with no platform override runs on both server families.
+
+## `Platform` and `PlatformFactory`
+
+`com.ultikits.zero.api.entry.Platform` is the composition SPI. `runtime()`/`scheduler()` are called
+while the runtime is constructed; the other factories are called when the port is first needed,
+which is during activation for an injected declaration or on the first accessor call. `close()` is
+called once after the data store closes.
+
+| Method | Returns |
+| --- | --- |
+| `runtime()` | `RuntimeBackend` — scheduling, listeners, logging |
+| `scheduler()` | `Scheduler` facade |
+| `execution()` | `ExecutionService` — global, async, region and entity contexts |
+| `text()` | `TextBackend` |
+| `dataStore(Path, Logger, Duration)` | `DataStore` |
+| `config(Map<Class<?>, ConfigConverter<?>>)` | `ConfigBinder` |
+| `commands(...)` | `CommandInstaller` |
+| `items(Messages, ItemMarker)` | `ItemRenderer` |
+| `ui(Messages, ItemRenderer)` | `UiBackend` |
+| `selection()` | `SelectionService` |
+| `playerCacheCleanup(Consumer<UUID>)` | A listener object registered by the runtime |
+| `close()` | `void` (default) |
+
+`PlatformFactory.create()` is the plugin-carried hook used by the one-argument
+`Zero.builder(plugin)`. It is only the custom-platform extension point; `ZeroPlugin` declares its
+platform directly. For manual setup the static factories are `PaperPlatform.create(plugin)`,
+`PaperPlatform.create(plugin, runtimeBackend)` and `FoliaPlatform.create(plugin)`.
+
+## Threading
+
+Enable, reload and close on the global thread. Lazy factories can run on the thread that first
+requests their service. Getting an accessor and using the returned service have separate rules.
+For example, you can get `zero.selection()` on a worker, but live evaluation requires the global
+thread. See [runtime and threading](/docs/core-concepts/runtime-and-threading).
+
+[Add Zero to an existing plugin](/docs/getting-started/progressive-adoption) · [API reference](./index.mdx)
+
+<include cwd>content/generated-assets/api-catalog/en/entry.md</include>

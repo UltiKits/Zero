@@ -36,7 +36,8 @@ public final class SmokeCommand {
         if (stack.getType() != Material.STONE) {
             throw new IllegalStateException("item rendering failed");
         }
-        sender.sendMessage("ZERO-SMOKE OK");
-        zero.logger().info("ZERO-SMOKE OK");
+        int online = zero.selection().onlinePlayers().count();
+        sender.sendMessage("ZERO-SMOKE OK selection=" + online);
+        zero.logger().info("ZERO-SMOKE OK selection=" + online);
     }
 }

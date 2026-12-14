@@ -1,0 +1,3 @@
+plain:
+  greet: "<green>Hello <white><name></white>."
+  announce: "<yellow>This plugin still extends JavaPlugin; Zero owns only the declarations."

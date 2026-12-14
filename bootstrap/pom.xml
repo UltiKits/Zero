@@ -7,7 +7,7 @@
     <parent>
         <groupId>com.ultikits</groupId>
         <artifactId>UltiKits-Zero-Parent</artifactId>
-        <version>0.5.0</version>
+        <version>0.9.0</version>
         <relativePath>../pom.xml</relativePath>
     </parent>
 
@@ -52,14 +52,6 @@
             <artifactId>mockbukkit-v26.3</artifactId>
             <scope>test</scope>
         </dependency>
-        <!-- Integration tests for the composition root need a real platform wiring. This is a
-             test-scope edge only: the compile and runtime classpaths stay abstraction-only. -->
-        <dependency>
-            <groupId>com.ultikits</groupId>
-            <artifactId>paper</artifactId>
-            <version>${project.version}</version>
-            <scope>test</scope>
-        </dependency>
     </dependencies>
 
     <build>
@@ -86,11 +78,10 @@
                                     <excludes>
                                         <exclude>com.ultikits:data</exclude>
                                         <exclude>com.ultikits:bukkit</exclude>
-                                        <exclude>com.ultikits:folia</exclude>
-                                        <exclude>com.ultikits:distributions</exclude>
-                                        <exclude>com.ultikits:UltiKits-Zero</exclude>
+                                        <exclude>com.ultikits:paper</exclude>
+                                        <exclude>com.ultikits:distribution</exclude>
+                                        <exclude>com.ultikits:qa</exclude>
                                         <exclude>com.ultikits:UltiKits-Zero-Paper</exclude>
-                                        <exclude>com.ultikits:UltiKits-Zero-Folia</exclude>
                                     </excludes>
                                 </bannedDependencies>
                             </rules>

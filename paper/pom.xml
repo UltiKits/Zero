@@ -7,7 +7,7 @@
     <parent>
         <groupId>com.ultikits</groupId>
         <artifactId>UltiKits-Zero-Parent</artifactId>
-        <version>0.5.0</version>
+        <version>0.9.0</version>
         <relativePath>../pom.xml</relativePath>
     </parent>
 
@@ -16,6 +16,11 @@
     <description>Paper platform: registry-backed dialogs and the Paper composition entry.</description>
 
     <dependencies>
+        <dependency>
+            <groupId>com.ultikits</groupId>
+            <artifactId>bootstrap</artifactId>
+            <version>${project.version}</version>
+        </dependency>
         <dependency>
             <groupId>com.ultikits</groupId>
             <artifactId>kernel</artifactId>
@@ -80,12 +85,8 @@
                                 <bannedDependencies>
                                     <searchTransitive>true</searchTransitive>
                                     <excludes>
-                                        <exclude>com.ultikits:folia</exclude>
-                                        <exclude>com.ultikits:bootstrap</exclude>
-                                        <exclude>com.ultikits:distributions</exclude>
-                                        <exclude>com.ultikits:UltiKits-Zero</exclude>
+                                        <exclude>com.ultikits:distribution</exclude>
                                         <exclude>com.ultikits:UltiKits-Zero-Paper</exclude>
-                                        <exclude>com.ultikits:UltiKits-Zero-Folia</exclude>
                                     </excludes>
                                 </bannedDependencies>
                             </rules>

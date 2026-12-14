@@ -43,6 +43,44 @@ class PlayerCacheRegistryTest {
     }
 
     @Test
+    void closesAutoCloseableValuesAndKeysWhenPurged() {
+        UUID player = UUID.randomUUID();
+        ClosingCaches caches = new ClosingCaches();
+        CloseableValue byKey = new CloseableValue();
+        CloseableValue byValue = new CloseableValue();
+        caches.byId.put(player, byKey);
+        caches.byOwner.put(byValue, player);
+
+        PlayerCacheRegistry registry =
+                PlayerCacheRegistry.create(Set.of(caches), new Diagnostics());
+        registry.purge(player, LOGGER);
+
+        assertThat(byKey.closed).isTrue();
+        assertThat(byValue.closed).isTrue();
+        assertThat(caches.byId).isEmpty();
+        assertThat(caches.byOwner).isEmpty();
+    }
+
+    @Test
+    void failingAutoCloseableDoesNotStopOtherEntries() {
+        UUID player = UUID.randomUUID();
+        FailingCaches caches = new FailingCaches();
+        CloseableValue failing = new CloseableValue(true);
+        CloseableValue good = new CloseableValue(false);
+        caches.failing.put(player, failing);
+        caches.good.put(player, good);
+
+        PlayerCacheRegistry registry =
+                PlayerCacheRegistry.create(Set.of(caches), new Diagnostics());
+        registry.purge(player, LOGGER);
+
+        assertThat(failing.closed).isTrue();
+        assertThat(good.closed).isTrue();
+        assertThat(caches.failing).isEmpty();
+        assertThat(caches.good).isEmpty();
+    }
+
+    @Test
     void reportsUnsupportedShapes() {
         Diagnostics diagnostics = new Diagnostics();
         PlayerCacheRegistry registry =
@@ -87,5 +125,39 @@ class PlayerCacheRegistryTest {
 
         @PlayerCache @Autowired private final Map<UUID, String> injected = new HashMap<>();
         @PlayerCache private final Map<UUID, String> immutable = Map.of();
+    }
+
+    static final class ClosingCaches {
+
+        @PlayerCache private final Map<UUID, CloseableValue> byId = new HashMap<>();
+        @PlayerCache private final Map<CloseableValue, UUID> byOwner = new HashMap<>();
+    }
+
+    static final class FailingCaches {
+
+        @PlayerCache private final Map<UUID, CloseableValue> failing = new HashMap<>();
+        @PlayerCache private final Map<UUID, CloseableValue> good = new HashMap<>();
+    }
+
+    static final class CloseableValue implements AutoCloseable {
+
+        private final boolean failing;
+        boolean closed;
+
+        CloseableValue() {
+            this(false);
+        }
+
+        CloseableValue(boolean failing) {
+            this.failing = failing;
+        }
+
+        @Override
+        public void close() {
+            closed = true;
+            if (failing) {
+                throw new IllegalStateException("cannot close");
+            }
+        }
     }
 }

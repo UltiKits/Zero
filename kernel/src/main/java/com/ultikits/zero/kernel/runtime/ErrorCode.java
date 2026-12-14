@@ -57,6 +57,8 @@ public final class ErrorCode {
             new ErrorCode("ZERO-4103", "Inaccessible or invalid component constructor");
     public static final ErrorCode CONTAINER_INVALID_PLAYER_CACHE =
             new ErrorCode("ZERO-4104", "Invalid player cache field");
+    public static final ErrorCode CONTAINER_PLAYER_CACHE_CLEANUP_FAILED =
+            new ErrorCode("ZERO-4105", "Player cache cleanup failed");
 
     public static final ErrorCode LIFECYCLE_OFF_THREAD =
             new ErrorCode("ZERO-5001", "Lifecycle operation called off the main thread");
@@ -66,6 +68,31 @@ public final class ErrorCode {
             new ErrorCode("ZERO-5003", "Unsupported Paper version");
     public static final ErrorCode MISSING_CATALOG =
             new ErrorCode("ZERO-5004", "Message catalog missing");
+    public static final ErrorCode SELECTION_OFF_THREAD =
+            new ErrorCode("ZERO-5005", "Selection accessed off the global thread");
+
+    /**
+     * A scheduled execution could not be routed to its context, or an execution callback failed.
+     *
+     * @since 0.9.0
+     */
+    public static final ErrorCode EXECUTION_FAILED =
+            new ErrorCode("ZERO-5006", "Execution scheduling or callback failed");
+
+    public static final ErrorCode SIGNAL_INVALID_DEPENDENCY =
+            new ErrorCode("ZERO-4201", "Invalid signal dependency");
+    public static final ErrorCode SIGNAL_OFF_THREAD =
+            new ErrorCode("ZERO-4202", "Signal graph accessed off the global thread");
+    public static final ErrorCode SIGNAL_DISPOSED =
+            new ErrorCode("ZERO-4203", "Signal, effect or scope used after disposal");
+    public static final ErrorCode SIGNAL_ILLEGAL_OPERATION =
+            new ErrorCode("ZERO-4204", "Signal operation is not allowed here");
+    public static final ErrorCode SIGNAL_EFFECT_FAILED =
+            new ErrorCode("ZERO-4205", "Signal effect or cleanup failed");
+    public static final ErrorCode SIGNAL_UPDATE_DID_NOT_SETTLE =
+            new ErrorCode("ZERO-4206", "Signal update did not settle");
+    public static final ErrorCode SIGNAL_DISPOSE_FAILED =
+            new ErrorCode("ZERO-4207", "Signal scope disposal failed");
 
     private final String code;
     private final String summary;

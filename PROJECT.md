@@ -1,6 +1,6 @@
-# PROJECT.md — UltiKits Zero repository control card
+# Building and maintaining UltiKits Zero
 
-Status: living document. Baseline: `0.5.0` (multi-platform architecture release). Owner: maintainer.
+Status: living document. Baseline: `0.9.0` (temporary listeners and execution contexts). Owner: maintainer.
 Review: every release and whenever the build, CI or branch workflow changes.
 
 This file is the single source of truth for **how the repository is built and changed**. Product
@@ -10,20 +10,22 @@ in [`COMPATIBILITY.md`](COMPATIBILITY.md); rule status lives in
 
 ## 1. Non-negotiables
 
-These are enforced by the compiler, Enforcer, ArchUnit, source scans or tests. Do not add an
-exception without an ADR and a debt row.
+The build checks these constraints to the extent recorded in the [rule inventory](docs/architecture/rules.md).
+Exceptions require an ADR and an expiring debt entry.
 
-1. **Four layers, one direction.** `bootstrap → platform → api → kernel`. The platform layer contains
-   `data`, `bukkit`, `paper` and `folia`; a module never declares a dependency on a layer above it;
-   `kernel` has no `paper-api` on its classpath, `api` has no implementation module, and the
-   `bootstrap` **compile** classpath contains no implementation module (`ARCH-Z22`). Its test scope
-   may depend on `paper` for the integration tests; that edge never ships.
+1. **Four layers.** The platform layer contains `data`, `bukkit` and `paper`; `bootstrap` is the
+   composition root and `paper` depends on it. `kernel` has no `paper-api` on its classpath, `api`
+   has no implementation module, and the `bootstrap` **compile** classpath contains no implementation
+   module (`ARCH-Z22`). The resulting graph is `paper → bootstrap → api → kernel` and
+   `paper → bukkit → data → api → kernel`. The `qa` module sits outside the layers: it carries the
+   repository gates and ships no production classes.
 2. **Eight owned slices.** `runtime`, `command`, `config`, `text`, `item`, `data`, `ui`, `entry`.
    A slice may import another slice's contract packages (its root package, `.spi` and declared
    subpackages such as `.annotation`); it may never import another slice's `.internal` package.
 3. **`.internal` is not public API.** Another slice may not import it; the composition root and the
-   three platform entry packages may instantiate lower-layer internals (ADR-0006, ADR-0014).
-4. **The root package holds exactly three types:** `Zero`, `ZeroBuilder`, `ZeroPlugin` (from M1).
+   two platform entry packages may instantiate lower-layer internals (ADR-0006, ADR-0014).
+4. **The root package holds exactly two types:** `Zero` and `ZeroBuilder`. `ZeroPlugin` lives in
+   `com.ultikits.zero.platform.paper` and is the Paper-family entry base class (ADR-0022).
 5. **No static mutable state, no static registries, no `getInstance()`.** Every plugin owns its
    `Zero` instance. Static members are constants, pure functions or immutable stateless singletons.
 6. **No third-party runtime dependency.** Every published POM has no `<dependencies>`; only
@@ -32,11 +34,11 @@ exception without an ADR and a debt row.
 7. **No `ServiceLoader`, `META-INF/services`, package-name string literals, relative resource paths,
    runtime downloads or Bukkit internals.** Shade relocation only rewrites bytecode references.
 8. **No `Bukkit.*` static call outside `platform` and `bootstrap`.** `platform` includes the
-   `bukkit`, `paper` and `folia` modules. Direct Bukkit use by consumer plugins is always allowed; the
-   rule constrains this library's layers, not its users.
-9. **Three published coordinates:** `com.ultikits:UltiKits-Zero` (universal),
-   `com.ultikits:UltiKits-Zero-Paper`, `com.ultikits:UltiKits-Zero-Folia`. Internal modules and the
-   `distribution` aggregator never deploy.
+   `bukkit` and `paper` modules. Direct Bukkit use by consumer plugins is always allowed; the rule
+   constrains this library's layers, not its users.
+9. **One published coordinate:** `com.ultikits:UltiKits-Zero-Paper`, which carries the Paper and
+   Folia runtime backends and the composition root. Internal modules, `qa` and the `distribution`
+   aggregator never deploy.
 10. **No baseline file.** A rule violation fails the build; exceptions are ADR + debt rows with an
     owner, an expiry version and an exit condition.
 
@@ -61,23 +63,26 @@ required 4-space indentation.
 export JAVA_HOME=/path/to/jdk-25
 
 ./mvnw -B -ntp clean verify                 # full gate set: Enforcer, tests, package, POM/JAR ITs, Spotless
-./mvnw -B -ntp test                         # fast unit/architecture/source/policy gate
+./mvnw -B -ntp -pl bootstrap -am test        # activation, integrations and upstream tests
 ./mvnw -B -ntp -pl kernel test              # kernel lane: no Paper on the classpath
-./mvnw -B -ntp -pl bootstrap dependency:tree -Dscope=compile   # composition root: no implementation on the compile classpath
-./mvnw -B -ntp -pl distribution/universal -am package
+./mvnw -B -ntp -pl bootstrap -am dependency:tree -Dscope=compile   # composition root: no implementation on the compile classpath
+./mvnw -B -ntp -pl distribution/paper -am verify
 ./mvnw spotless:apply                        # rewrite Java sources with the canonical format
+cd website && pnpm install --frozen-lockfile && pnpm build   # docs site (static export)
 ```
 
-`verify` writes:
+Use `verify` when the reactor includes the `qa` gates. The coverage test reads the reports from
+upstream modules, which generate them in their `verify` phase. Standalone examples,
+the tutorial project and benchmarks have [separate build steps](CONTRIBUTING.md#sample-plugins-and-quick-start).
+
+### Outputs
 
 | File | Produced by |
 | --- | --- |
-| `distribution/universal/target/structure-report.md` / `.json` | `StructureReportIT` |
-| `distribution/universal/target/UltiKits-Zero-<version>.jar` | jar + shade |
-| `distribution/universal/target/UltiKits-Zero-<version>-sources.jar` | source plugin |
+| `distribution/paper/target/structure-report.md` / `.json` | `StructureReportIT` |
 | `distribution/paper/target/UltiKits-Zero-Paper-<version>.jar` | jar + shade |
-| `distribution/folia/target/UltiKits-Zero-Folia-<version>.jar` | jar + shade |
-| `distribution/universal/.flattened-pom.xml` | flatten plugin (gitignored) |
+| `distribution/paper/target/UltiKits-Zero-Paper-<version>-sources.jar` | source plugin |
+| `distribution/paper/.flattened-pom.xml` | flatten plugin (gitignored) |
 
 ## 4. Gate map
 
@@ -100,6 +105,8 @@ export JAVA_HOME=/path/to/jdk-25
 | Coverage reports and aggregate threshold | JaCoCo per-module reports + `CoverageGateTest` | `verify` |
 | Aggregated Javadoc | `maven-javadoc-plugin` | `verify` |
 | Central publishing profile | `maven-gpg-plugin`, `central-publishing-maven-plugin` | `release` profile / tag |
+| Quick-start project and standalone samples | `scripts/quickstart.py` and example POMs | CI sample job |
+| Documentation site build, type-check and internal links | `website/scripts/sync-docs.mjs` + `next build` (`.github/workflows/docs.yml`) | Docs workflow |
 
 The detailed rule inventory and current status are in [`docs/architecture/rules.md`](docs/architecture/rules.md).
 
@@ -124,7 +131,9 @@ The detailed rule inventory and current status are in [`docs/architecture/rules.
 - The seed design document stays Chinese; ADRs are Chinese with an English summary and follow the
   template in [`docs/adr/README.md`](docs/adr/README.md).
 - One fact, one place. Link instead of copying.
-- Every public type (from M1) must carry `@since`, audience, lifecycle and thread contract, and an
+- Follow the [document map](docs/README.md) and [site workflow](website/content/docs/en/development/docs-site.md).
+  Edit articles in `website/content/docs/` and list them in each locale’s `meta.json`. Keep shared sources in `website/docs.config.mjs`.
+- Every public type must carry `@since`, audience, lifecycle and thread contract, and an
   API-index entry before it is considered stable.
 
 ## 7. Instructions for coding agents
@@ -135,7 +144,7 @@ The detailed rule inventory and current status are in [`docs/architecture/rules.
    lower a budget or edit a test to make a violation disappear.
 3. Never add a runtime dependency, a `Bukkit.*` call outside `platform`/`bootstrap`, a static mutable
    field, a project package-name string or a `ServiceLoader` entry. The only permitted runtime probe
-   is the Folia class check in `UniversalPlatform` (ADR-0014). If a task seems to need another one,
+   is the Folia class check in `PaperPlatforms` (ADR-0014, ADR-0022). If a task seems to need another one,
    stop and write an ADR instead.
 4. Do not edit generated files (`target/`, `.flattened-pom.xml`) and do not commit build output.
 5. Keep `docs/architecture/rules.md`, the error catalog and the changelog in sync with behaviour
@@ -147,11 +156,11 @@ The detailed rule inventory and current status are in [`docs/architecture/rules.
 A change is done only when:
 
 - it lives in the correct layer and slice, and every gate is green;
-- new public API has an index entry, `@since`, audience, lifecycle and thread contract (M1+);
+- new public API has an index entry, `@since`, audience, lifecycle and thread contract;
 - unit tests plus at least one integration test cover the slice;
 - error codes, documentation and the changelog are updated;
 - performance budgets (startup, JAR size, main-thread blocking) are unaffected;
 - every module with main code produces a JaCoCo report and the aggregate coverage gate is green;
-- all three distributions build self-contained artifacts and their isolation ITs pass;
+- the published distribution builds one self-contained artifact and its artifact ITs pass;
 - no new debt was added, or an ADR and an expiring debt row were added with it;
-- the example plugin or cookbook has a runnable snippet (M1+).
+- the example plugin or cookbook has a runnable snippet.

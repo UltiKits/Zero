@@ -1,0 +1,7 @@
+{
+  "title": "Documentation",
+  "description": "Guides for installing Zero, building plugin features and understanding its runtime.",
+  "root": true,
+  "pagesIndex": "index",
+  "pages": ["getting-started", "guides", "core-concepts", "cookbook", "advanced"]
+}

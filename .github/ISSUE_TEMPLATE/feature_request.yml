@@ -37,9 +37,11 @@ body:
       label: Proposed layer
       options:
         - kernel
-        - game
+        - api
         - platform
-        - bootstrap / distribution
+        - bootstrap
+        - distribution
+        - Documentation or examples
         - Not sure
     validations:
       required: true

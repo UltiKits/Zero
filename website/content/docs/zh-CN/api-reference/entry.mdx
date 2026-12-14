@@ -1,0 +1,98 @@
+---
+title: "入口与运行时"
+description: "使用 ZeroPlugin 管理生命周期和包扫描，或使用 Zero.builder 手动声明和启用。"
+---
+
+使用 `ZeroPlugin` 时，Zero 会管理插件生命周期并扫描包。若自行管理生命周期，请调用 `Zero.builder(this, PaperPlatform.create(this))`，声明所需的类，并保存 `enable()` 返回的 `Zero`。实现 `PlatformFactory` 的普通 `JavaPlugin` 仍可使用单参数 `Zero.builder(plugin)`。
+
+## `Zero`
+
+`com.ultikits.zero.Zero` 是 final 类，每个插件对应一个实例。
+
+| 成员 | 返回值 | 说明 |
+| --- | --- | --- |
+| `static builder(JavaPlugin plugin)` | `ZeroBuilder` | 面向实现 `PlatformFactory` 的插件的渐进式入口；`ZeroPlugin` 无需使用（`@since 0.8.0`）。 |
+| `static builder(JavaPlugin plugin, Platform platform)` | `ZeroBuilder` | 显式指定平台，`ZeroPlugin`、自定义平台与测试会使用。 |
+| `ui()` | `UiService` | 提供菜单、分页和对话框，首次调用必须在全局线程执行（`@since 0.8.0`）。 |
+| `scheduler()` | `Scheduler` | 调度此实例拥有的任务。 |
+| `executors()` | `ExecutionService` | global、async、region 与 entity 执行上下文（`@since 0.9.0`）。 |
+| `selection()` | `SelectionService` | 提供实时选择和句柄（`@since 0.6.0`）。 |
+| `signals()` | `SignalScope` | 根信号作用域（`@since 0.7.0`）。 |
+| `config(Class<T>)` | `T extends ConfigModel` | 已绑定的 `@ConfigFile` 模型。未被发现的模型可在全局线程按需绑定（`@since 0.8.0`）。 |
+| `dataStore()` | `DataStore` | 提供事务和 `flush()`，首次使用时在全局线程创建。 |
+| `data(Class<T>)` | `Repository<T, ID>` | 首次访问时打开并加载数据表。 |
+| `messages()` | `Messages` | 消息目录门面。 |
+| `items()` | `ItemRenderer` | 物品渲染器。 |
+| `plugin()` / `logger()` | `JavaPlugin` / `Logger` | 宿主插件及其日志记录器。 |
+| `isRunning()` | `boolean` | 激活前和关闭后返回 false。 |
+| `reload()` | `ReloadReport` | 重载消息目录和已绑定的配置，并重启通过键指定时间的定时任务。 |
+| `close()` | `void` | 在 `GLOBAL` 线程关闭实例。可重复调用，关闭后再执行操作会报 `ZERO-5002`。 |
+
+运行时和调度器会立即创建，其他服务在首次使用时初始化。首次调用 `ui()`、`data()` / `dataStore()` 或访问未发现模型的 `config(T)` 时，必须在全局线程执行。`messages()`、`items()`、`selection()`、`signals()` 和 `executors()` 可以在调用线程初始化。关闭后执行操作会报 `ZERO-5002`。在组件中优先使用构造器注入。在无法使用组件注入的地方，可以通过这些访问器获取服务。
+
+## `ZeroBuilder`
+
+`com.ultikits.zero.ZeroBuilder` 只能使用一次。`ZeroPlugin` 会自动创建并启用构建器。手动管理生命周期时，可调用 `Zero.builder(plugin, platform)`，或在插件实现 `PlatformFactory` 后调用 `Zero.builder(plugin)`。
+
+| 方法 | 用途 |
+| --- | --- |
+| `scan(String prefix)` | 为插件 JAR 扫描添加包前缀。自 `0.8.0` 起可省略，也可以多次调用以追加前缀。 |
+| `command(Class<?>)` | 直接声明一个 `@Command` 类，无需扫描（`@since 0.8.0`）。 |
+| `component(Class<?>)` | 直接声明一个 `@Component` 或 `@Service` 类，无需扫描（`@since 0.8.0`）。 |
+| `config(Class<? extends ConfigModel>)` | 声明一个 `@ConfigFile` 模型并在激活时绑定（`@since 0.8.0`）。 |
+| `messages(String dir)` / `data(String dir)` | 设置相对于插件数据文件夹的消息目录和数据目录。 |
+| `itemRenderer(ItemRenderer)` | 替换默认渲染器。 |
+| `localeFallback(Locale)` / `localeResolver(LocaleResolver)` | 设置回退语言以及按接收者选择语言的策略。 |
+| `dataFlushTimeout(Duration)` | 为 `flush()` 设置正数超时时间，事务提交也适用。默认为 5 秒。关闭时同步写入。 |
+| `argument(Class<T>, ArgumentType<T>)` | 注册命令参数类型。 |
+| `suggestion(String, SuggestionProvider)` | 注册 Tab 补全键。 |
+| `cooldown(String, IntSupplier)` | 注册冷却时间提供器键，单位为秒。 |
+| `scheduleTicks(String, ToIntFunction<Zero>)` | 注册定时任务时间提供器键，单位为 tick。 |
+| `converter(Class<T>, ConfigConverter<T>)` | 注册配置转换器。 |
+| `enable()` | 在 `GLOBAL` 线程按 `DISCOVER → VALIDATE → ACTIVATE` 顺序执行并返回 `Zero`。即使没有扫描和声明，也可创建有效的空闲实例。 |
+
+重复注册同类型的解析器或转换器，或在同一注册表中重复注册提供器键，都会抛出 `IllegalArgumentException`。补全、冷却和定时任务的键必须匹配 `[a-z0-9_.-]+`。显式声明与扫描结果按类名合并，同一类只安装一次。`enable()` 会把声明错误汇总为一个 `ZeroException`。
+
+## `ZeroPlugin`
+
+`com.ultikits.zero.platform.paper.ZeroPlugin` 是 `JavaPlugin` 的抽象子类。
+
+| 成员 | 说明 |
+| --- | --- |
+| `final onEnable()` | 构建并启用实例，随后调用 `onZeroEnabled`。 |
+| `final onDisable()` | 调用 `onZeroDisabled`，随后关闭实例。 |
+| `protected platform()` | 默认返回 `PaperPlatform.create(this)`；重写此方法可提供自定义平台。 |
+| `protected configure(ZeroBuilder)` | 可选钩子。Zero 在调用前添加主类所在包的前缀，稍后才在 `enable()` 中扫描。 |
+| `protected onZeroEnabled(Zero)` / `onZeroDisabled(Zero)` | 这两个钩子都可以抛出异常。启用期间抛出异常会关闭实例。 |
+| `protected final zero()` | 激活后可用，调用 `onZeroDisabled` 前清除。关闭期间请使用传给钩子的实例。 |
+
+默认 `platform()` 会为当前服务器选择 Paper 或 Folia 运行时后端，因此未重写平台钩子的子类可在两类服务器上运行。
+
+## `Platform` 与 `PlatformFactory`
+
+`com.ultikits.zero.api.entry.Platform` 是组装服务所用的 SPI。运行时构造期间调用 `runtime()` 和 `scheduler()`。其他工厂在首次需要对应端口时调用，可能是在激活期间注入依赖时，也可能是在首次调用访问器时。数据存储关闭后会调用一次 `close()`。
+
+| 方法 | 返回值 |
+| --- | --- |
+| `runtime()` | `RuntimeBackend`，负责调度、监听器和日志 |
+| `scheduler()` | `Scheduler` 门面 |
+| `execution()` | `ExecutionService`：global、async、region 与 entity 上下文 |
+| `text()` | `TextBackend` |
+| `dataStore(Path, Logger, Duration)` | `DataStore` |
+| `config(Map<Class<?>, ConfigConverter<?>>)` | `ConfigBinder` |
+| `commands(...)` | `CommandInstaller` |
+| `items(Messages, ItemMarker)` | `ItemRenderer` |
+| `ui(Messages, ItemRenderer)` | `UiBackend` |
+| `selection()` | `SelectionService` |
+| `playerCacheCleanup(Consumer<UUID>)` | 由运行时注册的监听器对象 |
+| `close()` | `void`（默认实现） |
+
+`PlatformFactory.create()` 是单参数 `Zero.builder(plugin)` 使用的插件工厂钩子。它现在只是自定义平台的扩展点；`ZeroPlugin` 会直接声明平台。手动设置时可选用静态工厂 `PaperPlatform.create(plugin)`、`PaperPlatform.create(plugin, runtimeBackend)` 和 `FoliaPlatform.create(plugin)`。
+
+## 线程约定
+
+启用、重载和关闭都必须在全局线程执行。延迟初始化的工厂可能在首次请求服务的线程上运行。获取服务和操作该服务的线程要求可能不同。例如，可在工作线程调用 `zero.selection()`，但实时求值必须在全局线程上执行。详见[运行时与线程模型](/docs/core-concepts/runtime-and-threading)。
+
+[向现有插件添加 Zero](/docs/getting-started/progressive-adoption) · [API 参考](./index.mdx)
+
+<include cwd>content/generated-assets/api-catalog/zh-CN/entry.md</include>

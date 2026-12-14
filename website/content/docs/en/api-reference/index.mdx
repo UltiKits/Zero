@@ -1,0 +1,39 @@
+---
+title: "API reference"
+description: "How to read the reference, what the status labels mean and where the source lives."
+---
+
+The reference is organised by slice. Every page ends with a generated **type catalog** built from
+[`compatibility/api-index.json`](https://github.com/UltiKits/Zero/blob/main/compatibility/api-index.json),
+so you can open the exact declaration for any indexed type. See the [guides](/docs/guides) for usage examples.
+
+## How to read it
+
+- **Package** names are shown next to a type when they are not obvious. Package names below are relative to
+  `com.ultikits.zero`. Check the index for fully qualified names.
+- **Thread affinity** follows the core contract: `GLOBAL` means the server main thread (the global
+  region thread on Folia), `ASYNC` means an asynchronous thread, `CALLER` means any thread for pure
+  values. On Folia, the global thread does not own arbitrary entities or chunks. Check
+  [region ownership](/docs/advanced/folia-and-regions) before touching live state.
+- **API status** is `experimental` for the whole current surface. See
+  [Errors and API stability](/docs/core-concepts/errors-and-api-stability).
+- Signatures are simplified for readability: `varargs`, annotations and package prefixes are omitted
+  where they do not change the call. The linked source is the exact declaration.
+
+## Packages
+
+| Area | Package | Reference |
+| --- | --- | --- |
+| Entry and runtime | `com.ultikits.zero`, `api.entry`, `platform.*` | [Entry and runtime](./entry.mdx) |
+| Commands | `kernel.command`, `api.command` | [Commands](./commands.mdx) |
+| Configuration | `kernel.config`, `api.config.spi` | [Configuration](./configuration.mdx) |
+| Messages | `kernel.text`, `api.text` | [Messages](./messages.mdx) |
+| Items | `api.item` | [Items](./items.mdx) |
+| Data | `kernel.data` | [Data](./data.mdx) |
+| UI | `api.ui` | [UI](./ui.mdx) |
+| Runtime services | `kernel.runtime`, `api.runtime`, `api.runtime.listener`, `api.runtime.spi` | [Runtime](./runtime.mdx) |
+| Execution contexts | `api.runtime.execution` | [Execution](./execution.mdx) |
+| Reactive state | `api.runtime.signal` | [Signals](./signals.mdx) |
+| Selection | `api.runtime.selection` | [Selection](./selection.mdx) |
+
+<include cwd>content/generated-assets/api-catalog/en/summary.md</include>

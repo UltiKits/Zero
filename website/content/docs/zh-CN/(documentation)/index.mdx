@@ -1,0 +1,27 @@
+---
+title: "文档"
+description: "UltiKits Zero 是面向 Paper 和 Folia 插件开发者的 Java 库。"
+---
+
+## 选择起点
+
+<Cards>
+  <Card title="创建第一个插件" href="./getting-started/index.mdx" description="构建 HelloZero，在 Paper 上运行 /hello Alex。" />
+  <Card title="接入现有插件" href="./getting-started/progressive-adoption.md" description="保留 JavaPlugin 生命周期，先注册一条命令。" />
+  <Card title="从 UltiTools 迁移" href="./guides/migration-from-ultitools.md" description="对照 API，规划玩家数据迁移和验证步骤。" />
+  <Card title="排查启动失败" href="./getting-started/troubleshooting.md" description="依次检查依赖解析、插件激活和命令路由。" />
+</Cards>
+
+准备升级 Zero？请结合[发布说明](../development/releases/index.md)、[迁移记录](../development/deprecation.md)和[兼容性策略](./advanced/compatibility.md)确认改动。
+
+## 开发功能
+
+[开发指南](./guides/index.md) 将每个任务与 API 参考对应起来。可以先查看[普通 JavaPlugin 示例](./cookbook/plain-plugin-sample.md)，也可以运行[演示插件](./cookbook/sample-plugin.md)，了解玩家家园、物品、菜单和定时任务如何组合。[示例与配方](./cookbook/index.md) 汇总了可以复用的模式。
+
+## 检查约定
+
+- [核心概念](./core-concepts/index.md) 介绍容器、资源所有权和线程。
+- [API 参考](../api-reference/index.mdx) 按用途组织公开类型并链接到声明。
+- [进阶主题](./advanced/index.md) 覆盖平台适配器、存储容量和 Folia。
+- [错误处理](./guides/errors.md) 解释失败原因，[错误目录](../development/error-codes.md) 用于查找具体代码。
+- [项目资料](../development/index.md) 覆盖构建、检查、决策记录和发布流程。

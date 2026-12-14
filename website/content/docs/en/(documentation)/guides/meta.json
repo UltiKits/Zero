@@ -1,0 +1,6 @@
+{
+  "title": "Guides",
+  "description": "Build plugin features with task-oriented examples.",
+  "pagesIndex": "index",
+  "pages": ["---Build features---", "commands", "configuration", "messages", "data", "items", "menus-and-dialogs", "---Runtime and state---", "scheduling", "signals", "selection", "---Troubleshooting and migration---", "errors", "migration-from-ultitools"]
+}

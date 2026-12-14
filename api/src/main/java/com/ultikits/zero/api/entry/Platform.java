@@ -6,6 +6,9 @@ import com.ultikits.zero.api.config.spi.ConfigBinder;
 import com.ultikits.zero.api.item.ItemMarker;
 import com.ultikits.zero.api.item.spi.ItemRenderer;
 import com.ultikits.zero.api.runtime.Scheduler;
+import com.ultikits.zero.api.runtime.execution.ExecutionService;
+import com.ultikits.zero.api.runtime.selection.SelectionService;
+import com.ultikits.zero.api.runtime.spi.ListenerRegistrar;
 import com.ultikits.zero.api.text.Messages;
 import com.ultikits.zero.api.ui.spi.UiBackend;
 import com.ultikits.zero.kernel.command.ArgumentType;
@@ -22,21 +25,21 @@ import java.util.function.IntSupplier;
 import java.util.logging.Logger;
 
 /**
- * The composition SPI: one per {@code Zero} instance, created by the plugin author and handed to
- * {@link com.ultikits.zero.Zero#builder(org.bukkit.plugin.java.JavaPlugin, Platform)}. It creates
- * every platform port the composition root needs, so {@code bootstrap} never depends on an
- * implementation module.
+ * Creates the platform adapters used by one {@code Zero} instance. A plugin can implement a {@link
+ * PlatformFactory}, override {@code ZeroPlugin.platform()} or pass a platform to {@code
+ * Zero.builder(plugin, platform)}.
  *
- * <p>Each factory is called on the server thread during activation, except {@link #runtime()} and
- * {@link #scheduler()}, which are called while the runtime is constructed.
+ * <p>Audience: platform integrators.
  *
- * <p>Audience: platform integrators. A plugin author constructs one implementation and does not
- * call these methods directly.
+ * <p>Lifecycle: the runtime obtains {@link #runtime()} and {@link #scheduler()} during
+ * construction. Other adapters are requested when needed by declarations, injection or accessors.
+ * The runtime may request a new configuration binder for each model bound on demand. It calls
+ * {@link #close()} after closing any open data store.
  *
- * <p>Lifecycle: created before activation; {@link #close()} is called once by the composition root
- * after the data store is closed. Do not close it yourself.
- *
- * <p>Thread affinity: GLOBAL for construction, factory calls and {@link #close()}.
+ * <p>Thread affinity: GLOBAL for construction, activation, configuration binding, opening the data
+ * store, UI creation and close. Lazy calls to {@link #text()}, {@link #items(Messages,
+ * ItemMarker)}, {@link #selection()} and {@link #execution()} may originate on the calling thread.
+ * Each returned adapter has its own thread contract.
  *
  * @since 0.5.0
  */
@@ -48,10 +51,25 @@ public interface Platform {
     /** The public scheduler facade bound to {@link #runtime()}. */
     Scheduler scheduler();
 
+    /**
+     * Creates the execution service: context-bound executors for global, asynchronous, region and
+     * entity work. The runtime owns the returned service and closes it before the scheduler.
+     *
+     * <p>Thread affinity: the call may run on the calling thread; each returned executor has its
+     * own contract.
+     *
+     * @return the execution service owned by this platform
+     * @since 0.9.0
+     */
+    ExecutionService execution();
+
     /** The catalog loading and text rendering port. */
     TextBackend text();
 
-    /** Opens the data store for the given directory; the caller closes the returned store. */
+    /**
+     * Opens the data store on the global thread. The runtime owns the returned store. The built-in
+     * JSON adapter applies {@code flushTimeout} to flush and transaction commit.
+     */
     DataStore dataStore(Path directory, Logger logger, Duration flushTimeout);
 
     /** Creates the configuration binder for the declared converter table. */
@@ -69,6 +87,29 @@ public interface Platform {
 
     /** Creates the UI backend for the given catalog facade and item renderer. */
     UiBackend ui(Messages messages, ItemRenderer itemRenderer);
+
+    /**
+     * Creates the selection service: live player, entity and chunk queries plus UUID-backed
+     * handles. The returned service performs server reads on the caller's thread and enforces the
+     * global-thread contract documented by {@link SelectionService}.
+     *
+     * @return the selection service owned by this platform
+     * @since 0.6.0
+     */
+    SelectionService selection();
+
+    /**
+     * Creates the per-event registration port used by {@code Zero#listener(Class)}. The runtime
+     * owns the temporary listeners and removes every remaining registration before it calls {@link
+     * #close()}.
+     *
+     * <p>Thread affinity: called on the calling thread when the first temporary listener is built;
+     * the returned port enforces the global thread for registration itself.
+     *
+     * @return the registration port bound to this platform's plugin
+     * @since 0.9.0
+     */
+    ListenerRegistrar listenerRegistrar();
 
     /**
      * Creates the server listener that purges a quitting player's cached entries. The returned

@@ -1,0 +1,92 @@
+---
+title: "物品"
+description: "使用不可变 ItemSpec 构建物品，按查看者渲染、读取标记并编码任意 ItemStack。"
+---
+
+`ItemSpec` 是物品的不可变描述。`Items` 可以根据描述渲染物品堆、从物品堆读回描述，也能编码任意物品堆。请保留不可变的规格以供复用，并为每位查看者渲染新的物品堆。
+
+```java
+ItemSpec spec = Items.builder(Material.DIAMOND_SWORD)
+        .name(Text.parsed("<gold>Blade of Zero"))
+        .lore(Text.plain("Right-click to open the shop."))
+        .marker("shop:blade")
+        .build();
+
+ItemStack stack = zero.items().render(spec, player);
+Optional<ItemSpec> restored = Items.read(stack, ItemMarker.forPlugin(zero.plugin()));
+```
+
+## `ItemSpec`
+
+| 成员 | 返回值 | 说明 |
+| --- | --- | --- |
+| `static builder(Material)` | `ItemSpec.Builder` | 开始构建物品规格。 |
+| `toBuilder()` | `Builder` | 基于现有规格修改，无需重新设置每个字段。 |
+| `material()` | `Material` | 材质。 |
+| `amount()` | `int` | 数量。 |
+| `name()` | `Optional<Text>` | 显示名称。 |
+| `lore()` | `List<Text>` | 物品描述。 |
+| `glow()` | `boolean` | 是否发光。 |
+| `customModelData()` | `OptionalInt` | 自定义模型数据。 |
+| `marker()` | `Optional<String>` | 插件作用域内的标记。 |
+| `components()` / `flags()` | `Map<DataComponentType, Object>` / `Set<DataComponentType>` | 只包含受控组件和标志。 |
+| `rawComponents()` / `rawFlags()` | 同上 | 白名单以外的组件和标志。 |
+| `static allowedComponent(String key)` | `DataComponentType` | 在白名单中查找指定键。 |
+
+构建器提供 `amount`、`name`、`lore`（集合或可变参数）、`addLore`（追加且保留现有内容）、`glow`、`customModelData`、`marker`、`component` / `flag`（受控组件和标志）、`data`（原始组件）以及 `build`。
+
+受控白名单包括 `minecraft:max_stack_size`、`minecraft:max_damage`、`minecraft:damage`、`minecraft:enchantment_glint_override`、`minecraft:item_model`、`minecraft:tooltip_style` 以及 `minecraft:unbreakable` 标志。优先使用 `component(...)`，只有需要白名单以外的组件时才用 `data(...)`。原始组件在受控组件之后应用，**不会**写入 JSON 快照，因此 `read` 也不会返回这些组件。
+
+## `Items`
+
+`com.ultikits.zero.api.item.Items` 提供静态辅助方法。渲染物品堆、操作元数据、序列化和反序列化都必须在服务器线程执行，包括调用 `isEncoded`。
+
+| 方法 | 返回值 | 说明 |
+| --- | --- | --- |
+| `builder(Material)` | `ItemSpec.Builder` | 创建构建器。 |
+| `render(ItemSpec)` | `ItemStack` | 使用默认标记渲染。 |
+| `render(ItemSpec, Messages, Audience)` | `ItemStack` | 为查看者解析消息目录中的键，并使用共享的默认标记。 |
+| `render(ItemSpec, Messages, Audience, ItemMarker)` | `ItemStack` | 为查看者解析消息目录中的键，并使用插件作用域内的标记。 |
+| `render(ItemSpec, ItemMarker)` | `ItemStack` | 使用插件作用域内的标记渲染。 |
+| `read(ItemStack)` / `read(ItemStack, ItemMarker)` | `Optional<ItemSpec>` | 按选定的键读取 JSON 快照。标记文本可省略。 |
+| `encode(ItemStack)` / `encodeAll(ItemStack[])` | `String` | 将 Paper 带版本号的 NBT 字节编码为 Base64，用于持久化，不能用作跨服务器协议。 |
+| `decode(String)` / `decodeAll(String)` | `ItemStack` / `ItemStack[]` | 执行与 `encode` 相反的解码操作。 |
+| `isEncoded(String)` | `boolean` | 尝试解码一个物品堆。输入为空白或无效时返回 false。 |
+| `renderer()` | `ItemRenderer` | 默认渲染器。 |
+
+编码后的数据是带版本号的 NBT，由 Paper 在 Minecraft 各版本间迁移。它不适合作为跨服务器协议，也不应由其他工具解析。
+
+## `ItemMarker`
+
+`com.ultikits.zero.api.item.ItemMarker` 保存标记文本和 JSON 快照所用的键。内置的 `zero.items().render(spec, player)` 使用 `ItemMarker.forPlugin(zero.plugin())`，不指定查看者的重载则使用 `ItemMarker.defaultMarker()`。请按[物品指南](/docs/guides/items)中的示例配对使用渲染和读取方法。
+
+| 成员 | 说明 |
+| --- | --- |
+| `static forPlugin(Plugin)` | 创建以插件名为作用域的标记键。 |
+| `static defaultMarker()` | 获取默认标记。 |
+| `write(ItemStack, String)` / `read(ItemStack)` / `clear(ItemStack)` | 使用默认标记的静态辅助方法。 |
+| `writeTo`, `readFrom`, `clearFrom` | 使用指定作用域标记的实例方法。 |
+
+标记是类似 `shop:blade` 的字符串。插件作用域保存在键中，两个插件使用相同的标记文本也不会冲突。
+
+## `ItemRenderer`
+
+`com.ultikits.zero.api.item.spi.ItemRenderer` 是平台提供的物品渲染端口。
+
+| 方法 | 说明 |
+| --- | --- |
+| `render(ItemSpec)` | 生成物品堆。 |
+| `render(ItemSpec, Audience)` | 默认委派给 `render(spec)`。渲染器可以根据查看者的语言本地化文本。 |
+
+可通过 `builder.itemRenderer(renderer)` 或自定义 `Platform` 替换渲染器。渲染器还会注入组件，UI 后端也通过它显示按钮图标。
+
+## 注意事项
+
+- 构建器是可变对象。调用 `spec.toBuilder().amount(2).build()` 可创建新的规格。
+- `addLore(...)` 追加物品描述，`lore(...)` 替换已有描述。
+- 本地化名称和物品描述时，使用 `render(spec, viewer)`。内置的 `render(spec)` 会把未解析的键作为文本显示。
+- `Items.encode` 用于持久化，不能用来向客户端发送物品。
+
+[构建并持久化物品](/docs/guides/items) · [API 参考](./index.mdx)
+
+<include cwd>content/generated-assets/api-catalog/zh-CN/items.md</include>

@@ -21,6 +21,11 @@ import java.lang.annotation.Target;
  * <p>Any other shape fails activation with {@code ZERO-4104}. Entries are held in memory only;
  * persisting a player's data is the data slice's job, not this annotation's.
  *
+ * <p>When the removed map value (for {@code Map<UUID, ?>}) or map key (for {@code Map<?, UUID>})
+ * implements {@link AutoCloseable}, it is closed after the entry is removed. A {@code Map<UUID,
+ * SignalScope>} therefore releases every player's scope on quit without a manual listener; a
+ * failing close is logged with {@code ZERO-4105} and does not stop the remaining entries.
+ *
  * <p>Lifecycle: read once at DISCOVER; entries purge once per player quit.
  *
  * <p>Thread affinity: {@link com.ultikits.zero.kernel.runtime.spi.Affinity#GLOBAL}.

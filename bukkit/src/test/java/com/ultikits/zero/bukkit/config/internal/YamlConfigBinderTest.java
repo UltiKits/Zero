@@ -312,6 +312,20 @@ class YamlConfigBinderTest {
         assertThat(written).contains("world: world");
     }
 
+    @Test
+    void onBoundRunsOnceAfterTheInitialBind() throws IOException {
+        Files.writeString(file, "", StandardCharsets.UTF_8);
+        HookedConfig config = new HookedConfig();
+
+        new YamlConfigBinder(plugin).bind(config, HookedConfig.class);
+        assertThat(config.bound).isEqualTo(1);
+        assertThat(config.reloaded).isZero();
+
+        config.reload();
+        assertThat(config.bound).isEqualTo(1);
+        assertThat(config.reloaded).isEqualTo(1);
+    }
+
     private String readFile() {
         try {
             return Files.readString(file, StandardCharsets.UTF_8);
@@ -463,6 +477,23 @@ class YamlConfigBinderTest {
 
         void enabled(boolean value) {
             this.enabled = value;
+        }
+    }
+
+    @ConfigFile("config.yml")
+    public static final class HookedConfig extends ConfigModel {
+
+        int bound;
+        int reloaded;
+
+        @Override
+        protected void onBound() {
+            bound++;
+        }
+
+        @Override
+        protected void onReload() {
+            reloaded++;
         }
     }
 }

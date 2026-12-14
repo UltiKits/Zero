@@ -1,0 +1,164 @@
+---
+title: "Commands"
+description: "Declarations, argument parsing, suggestions, cooldowns and usage limits."
+---
+
+A command class declares its routes on methods. The example assumes a registered `ShopService`. The compiler turns them into a tree, infers the
+sender, binds arguments and registers the result through the platform's command installer.
+
+```java
+@Command(name = "shop", aliases = {"s"}, permission = "shop.use", description = "Buy and sell")
+public final class ShopCommand {
+    private final ShopService shops;
+
+    public ShopCommand(ShopService shops) {
+        this.shops = shops;
+    }
+
+    @Subcommand("buy <item> [amount]")
+    @Cooldown(3)
+    public void buy(Player player,
+                    @Arg(value = "item", suggest = "materials") Material item,
+                    @Arg(value = "amount", defaultValue = "1") int amount) {
+        shops.buy(player, item, amount);
+    }
+}
+```
+
+## `@Command`
+
+Class-level. Marks a command root.
+
+| Element | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `name` | `String` | required | Root label. |
+| `aliases` | `String[]` | `{}` | Alternative root labels. |
+| `permission` | `String` | `""` | Default permission for routes that do not declare one. |
+| `description` | `String` | `""` | Shown in generated help. |
+| `requireOp` | `boolean` | `false` | Require operator status in addition to a permission. A route can only make access stricter. |
+
+## `@Subcommand`
+
+Method-level. A route relative to the root.
+
+| Element | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `value` | `String` | required | Route pattern, e.g. `"buy <item> [amount]"`. |
+| `permission` | `String` | `""` | Replaces the root permission when set; empty inherits it. |
+| `description` | `String` | `""` | Help text. |
+| `requireOp` | `boolean` | `false` | Adds an operator requirement; it cannot relax the root. |
+
+`<name>` is required and `[name]` is optional. A trailing token with `...` is greedy and must be
+the last token: `<name...>` or `[name...]`. A greedy parameter must be `String[]`, `List` or
+`Text`. An optional non-greedy argument **must** declare a `defaultValue`; otherwise the declaration
+fails validation. A subcommand method must be public, non-static and return `void`.
+
+## `@Arg`
+
+Parameter-level. Names the route argument and optionally a default or a suggestion key.
+
+| Element | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `value` | `String` | `""` | Argument name. Empty uses the Java parameter name, which depends on compilation with `-parameters`. Prefer an explicit name. |
+| `defaultValue` | `String` | `""` | Source-level default; required for a non-greedy optional argument and parsed with the same type. |
+| `suggest` | `String` | `""` | Suggestion key: `players`, `worlds`, `materials`, `booleans` or a registered key. |
+
+Built-in types: `String`, `int`, `long`, `double`, `float`, `boolean`, enums, `UUID`, `Player`,
+`OfflinePlayer`, `World`, `Material`, `NamespacedKey`, `Duration`, `Ticks`, `Text` and `String[]`/`List`.
+
+Accepted spellings worth knowing:
+
+| Type | Accepts |
+| --- | --- |
+| `boolean` | `true`/`false`, `on`/`off`, `yes`/`no`, `1`/`0` |
+| `Duration` | `100ms`, `30s`, `5m`, `2h`, `3d` or a bare count in seconds. ISO-8601 is only supported in configuration. |
+| `Ticks` | `20t` or `20` |
+| `Player` | An **online** player name |
+| `OfflinePlayer` | A name passed to `Bukkit.getOfflinePlayer(String)` |
+| `World` | A loaded world name |
+| `Material` | A Bukkit material name |
+| enum | A constant name, case-insensitive |
+
+## Sender inference
+
+An unannotated parameter whose type is a `CommandSender` subtype is the sender:
+
+| Parameter type | Route becomes |
+| --- | --- |
+| `Player` | player-only |
+| `ConsoleCommandSender` | console-only |
+| `CommandSender` | either |
+| any other subtype | checked with `isInstance` |
+
+`@Sender` remains available for explicitness. Use `@Arg("target") Player target` for a
+target argument. Do not combine `@Sender` and `@Arg` on one parameter.
+
+## Execution policies
+
+| Annotation | Element | Meaning |
+| --- | --- | --- |
+| `@Cooldown` | `value` (seconds) or `key` | Per-sender, per-command, per-route cooldown. Stamped only after arguments bind; a provider is read on every invocation and a value of `0` or less disables it. |
+| `@UsageLimit` | `value = Scope.SENDER` or `Scope.ALL` | Refuses a second in-flight invocation instead of queueing it. The refusal sends `command.busy` and returns immediately. |
+| `@Async` | — | Binds arguments on the command dispatch thread, sends `command.processing`, then runs the method asynchronously. A failure is logged and the receipt is sent back on the global thread; on Paper, return through `scheduler.sync(...)` for live state. |
+
+## `CommandContext`
+
+`com.ultikits.zero.api.command.CommandContext` — the execution context passed to a route method that
+declares it.
+
+| Method | Returns | Notes |
+| --- | --- | --- |
+| `sender()` | `CommandSender` | The resolved sender. |
+| `player()` | `Player` | The sender as a player, or `null` for a non-player sender. |
+| `label()` | `String` | The label used to invoke the root. |
+| `route()` | `String` | The matched route path. |
+| `rawArgs()` | `List<String>` | The raw arguments after the matched route. |
+| `rawInput()` | `String` | The raw arguments joined by spaces. |
+
+## `ArgumentType` and `SuggestionProvider`
+
+```java
+@FunctionalInterface
+public interface ArgumentType<T> {
+    T parse(String input);
+}
+
+@FunctionalInterface
+public interface SuggestionProvider {
+    List<String> suggest(CommandSender sender, String prefix);
+}
+```
+
+Register them on the builder:
+
+```java
+builder.argument(Money.class, Money::parse);
+builder.suggestion("homes", (sender, prefix) ->
+        homes.names(sender).stream().filter(name -> name.startsWith(prefix)).toList());
+```
+
+`parse` may throw to reject a value; the command layer turns that into `ZERO-1103`. `suggest`
+receives the sender and the current prefix and returns the matching candidates.
+
+## `CommandInstaller`
+
+`com.ultikits.zero.api.command.spi.CommandInstaller` is the platform port. Plugin code never calls
+it; it exists so a custom `Platform` can register commands differently.
+
+| Method | Returns | Meaning |
+| --- | --- | --- |
+| `install(List<Object> commandInstances)` | `int` | Compiles, validates and registers every route; returns the route count. |
+| `uninstallAll()` | `void` | Removes the tree during close; late registration after activation fails with `ZERO-1201`. |
+
+## Help and failures
+
+- With no root route, `/shop` prints generated help. Use `@Subcommand("")` for a custom root.
+  An explicit `help` route overrides generated `/shop help`.
+- Help and tab completion hide routes the sender cannot use by permission, OP status or sender type.
+- A failing command method is logged with `ZERO-1106` and the sender receives `command.error`.
+- Binding, permission and sender failures are not logged as execution failures.
+- Commands are registered through the command map; `plugin.yml` needs no command entries.
+
+[Build and test a command](/docs/guides/commands) · [API reference](./index.mdx)
+
+<include cwd>content/generated-assets/api-catalog/en/commands.md</include>

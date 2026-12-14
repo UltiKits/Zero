@@ -1,0 +1,19 @@
+{
+  "title": "API 参考",
+  "description": "公开类型、签名和源代码链接。",
+  "root": true,
+  "pagesIndex": "index",
+  "pages": [
+    "entry",
+    "commands",
+    "configuration",
+    "messages",
+    "items",
+    "data",
+    "ui",
+    "runtime",
+    "execution",
+    "signals",
+    "selection"
+  ]
+}

@@ -1,22 +1,22 @@
 package com.ultikits.zero.bootstrap.internal;
 
 import com.ultikits.zero.Zero;
-import com.ultikits.zero.api.command.SuggestionProvider;
 import com.ultikits.zero.api.command.spi.CommandInstaller;
 import com.ultikits.zero.api.config.spi.ConfigBinder;
 import com.ultikits.zero.api.entry.Platform;
-import com.ultikits.zero.api.item.ItemMarker;
 import com.ultikits.zero.api.item.spi.ItemRenderer;
 import com.ultikits.zero.api.runtime.ReloadReport;
 import com.ultikits.zero.api.runtime.Scheduler;
+import com.ultikits.zero.api.runtime.execution.ExecutionService;
+import com.ultikits.zero.api.runtime.listener.ZeroListener;
+import com.ultikits.zero.api.runtime.listener.internal.TemporaryListeners;
+import com.ultikits.zero.api.runtime.selection.SelectionService;
+import com.ultikits.zero.api.runtime.signal.SignalScope;
 import com.ultikits.zero.api.text.LocaleResolver;
 import com.ultikits.zero.api.text.Messages;
 import com.ultikits.zero.api.ui.UiService;
-import com.ultikits.zero.api.ui.spi.UiBackend;
-import com.ultikits.zero.kernel.command.ArgumentType;
 import com.ultikits.zero.kernel.config.ConfigFile;
 import com.ultikits.zero.kernel.config.ConfigModel;
-import com.ultikits.zero.kernel.config.spi.ConfigConverter;
 import com.ultikits.zero.kernel.data.DataStore;
 import com.ultikits.zero.kernel.data.Entity;
 import com.ultikits.zero.kernel.data.Repository;
@@ -33,22 +33,27 @@ import com.ultikits.zero.kernel.runtime.spi.RuntimeBackend;
 import com.ultikits.zero.kernel.text.spi.TextBackend;
 import java.net.URISyntaxException;
 import java.nio.file.Path;
-import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
-import java.util.function.IntSupplier;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.logging.Level;
 import java.util.logging.Logger;
+import org.bukkit.event.Event;
 import org.bukkit.event.Listener;
 import org.bukkit.plugin.java.JavaPlugin;
 
 /**
- * The composition root: discovers components, asks the injected {@link Platform} for the adapters,
- * orders activation and reverses it on close. No business logic and no platform implementation
- * reference lives here.
+ * The composition root: discovers the declarations, asks the injected {@link Platform} for the
+ * adapters, orders activation and reverses it on close. No business logic and no platform
+ * implementation reference lives here.
+ *
+ * <p>Activation itself is progressive: only the declarations the plugin wrote are discovered, and
+ * every other service is created by {@link ZeroServices} when a declaration injects it or the
+ * plugin calls the matching accessor. A builder with no scan and no declaration creates a runtime
+ * with nothing but the container and the scheduler.
  */
 public final class ZeroRuntime {
 
@@ -56,66 +61,42 @@ public final class ZeroRuntime {
 
     private final JavaPlugin plugin;
     private final Platform platform;
-    private final List<String> scanPrefixes;
-    private final String messagesDirectory;
-    private final String dataDirectory;
-    private final Duration dataFlushTimeout;
-    private final ItemRenderer configuredItemRenderer;
-    private final Locale localeFallback;
-    private final LocaleResolver configuredLocaleResolver;
-    private final Map<Class<?>, ArgumentType<?>> argumentTypes;
-    private final Map<String, SuggestionProvider> suggestions;
-    private final Map<String, IntSupplier> cooldownProviders;
-    private final Map<String, IntSupplier> scheduleProviders;
-    private final Map<Class<?>, ConfigConverter<?>> converters;
+    private final ZeroSettings settings;
+    private final ZeroServices services;
     private final RuntimeBackend backend;
     private final Scheduler scheduler;
     private final Diagnostics diagnostics = new Diagnostics();
     private final RegistrationLedger ledger = new RegistrationLedger();
     private final ComponentScanner scanner = new ComponentScanner();
+    private final Map<Class<?>, ConfigModel> boundConfigs = new ConcurrentHashMap<>();
 
-    private Messages messages;
-    private UiService uiService;
-    private ItemRenderer itemRenderer;
-    private DataStore dataStore;
     private Container container;
     private ScheduledTasks.Schedules schedules;
-    private List<Class<?>> configClasses = List.of();
-    private boolean running;
-    private boolean closing;
-    private boolean closed;
+    private TemporaryListeners temporaryListeners;
+    private volatile boolean running;
+    private volatile boolean closing;
+    private volatile boolean closed;
 
-    public ZeroRuntime(
-            JavaPlugin plugin,
-            Platform platform,
-            List<String> scanPrefixes,
-            String messagesDirectory,
-            String dataDirectory,
-            Duration dataFlushTimeout,
-            ItemRenderer configuredItemRenderer,
-            Locale localeFallback,
-            LocaleResolver configuredLocaleResolver,
-            Map<Class<?>, ArgumentType<?>> argumentTypes,
-            Map<String, SuggestionProvider> suggestions,
-            Map<String, IntSupplier> cooldownProviders,
-            Map<String, IntSupplier> scheduleProviders,
-            Map<Class<?>, ConfigConverter<?>> converters) {
+    public ZeroRuntime(JavaPlugin plugin, Platform platform, ZeroSettings settings) {
         this.plugin = Objects.requireNonNull(plugin, "plugin");
         this.platform = Objects.requireNonNull(platform, "platform");
-        this.scanPrefixes = List.copyOf(scanPrefixes);
-        this.messagesDirectory = Objects.requireNonNull(messagesDirectory, "messagesDirectory");
-        this.dataDirectory = Objects.requireNonNull(dataDirectory, "dataDirectory");
-        this.dataFlushTimeout = Objects.requireNonNull(dataFlushTimeout, "dataFlushTimeout");
-        this.configuredItemRenderer = configuredItemRenderer;
-        this.localeFallback = Objects.requireNonNull(localeFallback, "localeFallback");
-        this.configuredLocaleResolver = configuredLocaleResolver;
-        this.argumentTypes = Map.copyOf(argumentTypes);
-        this.suggestions = Map.copyOf(suggestions);
-        this.cooldownProviders = Map.copyOf(cooldownProviders);
-        this.scheduleProviders = Map.copyOf(scheduleProviders);
-        this.converters = Map.copyOf(converters);
+        this.settings = Objects.requireNonNull(settings, "settings");
         this.backend = platform.runtime();
         this.scheduler = platform.scheduler();
+        Path dataFolder = plugin.getDataFolder().toPath();
+        this.services =
+                new ZeroServices(
+                        plugin,
+                        platform,
+                        backend,
+                        namespace(plugin),
+                        settings.localeFallback(),
+                        localeResolver(settings),
+                        dataFolder.resolve(settings.messagesDirectory()),
+                        dataFolder.resolve(settings.dataDirectory()),
+                        settings.dataFlushTimeout(),
+                        settings.itemRenderer(),
+                        this::reportSignalFailure);
     }
 
     public void enable(Zero zero) {
@@ -132,59 +113,35 @@ public final class ZeroRuntime {
         int listeners = 0;
         int scheduled = 0;
         try {
-            List<String> classNames = scanner.classNames(pluginLocation(), scanPrefixes);
+            List<String> classNames =
+                    settings.scanPrefixes().isEmpty()
+                            ? List.of()
+                            : scanner.classNames(pluginLocation(), settings.scanPrefixes());
             scanned = classNames.size();
             ClassLoader classLoader = plugin.getClass().getClassLoader();
-            List<Class<?>> componentClasses =
-                    scanner.loadComponents(classNames, classLoader, diagnostics);
-            List<Class<?>> commandClasses =
-                    scanner.loadCommands(classNames, classLoader, diagnostics);
-            List<Class<?>> configClasses =
-                    scanner.loadConfigs(classNames, classLoader, diagnostics);
+            ZeroDeclarations declarations =
+                    ZeroDeclarations.resolve(
+                            classNames,
+                            settings.explicitComponents(),
+                            settings.explicitCommands(),
+                            settings.explicitConfigs(),
+                            scanner,
+                            classLoader,
+                            diagnostics);
             diagnostics.throwIfAny();
-            for (Class<?> configClass : configClasses) {
-                if (componentClasses.contains(configClass)) {
-                    diagnostics.add(
-                            ErrorCode.CONTAINER_INVALID_COMPONENT,
-                            configClass.getName(),
-                            "a class cannot be both @Component and @ConfigFile");
-                }
-            }
-            diagnostics.throwIfAny();
-            components = componentClasses.size();
-            configs = configClasses.size();
-            commands = commandClasses.size();
-            this.configClasses = List.copyOf(configClasses);
+            components = declarations.components().size();
+            configs = declarations.configs().size();
+            commands = declarations.commands().size();
 
-            container = new Container(componentClasses, diagnostics);
-            TextBackend textBackend = platform.text();
-            Path catalogDirectory = plugin.getDataFolder().toPath().resolve(messagesDirectory);
-            messages =
-                    new Messages(
-                            namespace(),
-                            textBackend,
-                            localeFallback,
-                            localeResolver(),
-                            catalogDirectory);
-            messages.reload();
-            itemRenderer =
-                    configuredItemRenderer != null
-                            ? configuredItemRenderer
-                            : platform.items(messages, ItemMarker.forPlugin(plugin));
-            UiBackend uiBackend = platform.ui(messages, itemRenderer);
-            uiService = new UiService(uiBackend);
-            ledger.add("ui", uiBackend::shutdown);
-            dataStore =
-                    platform.dataStore(
-                            plugin.getDataFolder().toPath().resolve(dataDirectory),
-                            plugin.getLogger(),
-                            dataFlushTimeout);
-
-            registerExternals(zero, textBackend);
-            bindConfigs(configClasses);
+            container = new Container(declarations.components(), diagnostics);
+            // The UI shutdown is a fixed ledger entry: it runs even if the UI never initialises,
+            // and it keeps the pre-0.8.0 close ordering when the UI is created lazily later.
+            ledger.add("ui", services::shutdownUi);
+            registerExternals(zero);
+            bindConfigs(declarations.configs());
             container.instantiateComponents();
             registerPlayerCaches();
-            routes = installCommands(commandClasses);
+            routes = installCommands(declarations.commands());
             listeners = registerListeners();
             schedules =
                     ScheduledTasks.register(
@@ -192,7 +149,7 @@ public final class ZeroRuntime {
                             backend,
                             ledger,
                             plugin.getLogger(),
-                            scheduleProviders);
+                            settings.scheduleProviders());
             scheduled = schedules.size();
 
             running = true;
@@ -228,46 +185,111 @@ public final class ZeroRuntime {
         return scheduler;
     }
 
+    /** The execution service owned by this runtime. */
+    public ExecutionService execution() {
+        ensureOpen();
+        return services.execution();
+    }
+
     public UiService ui() {
         ensureOpen();
-        return uiService;
+        return services.ui();
+    }
+
+    /** The selection service owned by this runtime. */
+    public SelectionService selection() {
+        ensureOpen();
+        return services.selection();
+    }
+
+    /** The root signal scope owned by this runtime. */
+    public SignalScope signals() {
+        ensureOpen();
+        return services.signals();
+    }
+
+    /**
+     * The builder for a temporary listener. The registry and its ledger entry are created on first
+     * use, so a plugin that never builds one pays nothing. Registration and close both run on the
+     * global thread, which is what makes the first-use creation race-free.
+     */
+    public <E extends Event> ZeroListener.Builder<E> listener(Class<E> eventType) {
+        ensureOpen();
+        Objects.requireNonNull(eventType, "eventType");
+        TemporaryListeners registry;
+        synchronized (this) {
+            if (temporaryListeners == null) {
+                temporaryListeners =
+                        TemporaryListeners.create(
+                                platform.listenerRegistrar(),
+                                scheduler,
+                                backend::isGlobalThread,
+                                plugin.getLogger());
+                ledger.add("temporary listeners", temporaryListeners::close);
+            }
+            registry = temporaryListeners;
+        }
+        return registry.builder(eventType);
     }
 
     /** The item renderer owned by this runtime. */
     public ItemRenderer itemRenderer() {
         ensureOpen();
-        return itemRenderer;
+        return services.items();
     }
 
     /** The data store owned by this runtime. */
     public DataStore dataStore() {
         ensureOpen();
-        return dataStore;
+        return services.dataStore();
     }
 
     /**
-     * The bound configuration model for a {@code @ConfigFile} class. This is not a general service
-     * locator: only configuration models discovered during activation can be resolved.
+     * The configuration model for a {@code @ConfigFile} class. A discovered model is returned from
+     * its bound snapshot; an undiscovered one is bound on demand on the global thread and joins
+     * {@link #reload()}.
      */
     public <T extends ConfigModel> T config(Class<T> type) {
         ensureOpen();
         Objects.requireNonNull(type, "type");
-        if (!type.isAnnotationPresent(ConfigFile.class)) {
+        if (!ConfigModel.class.isAssignableFrom(type)
+                || !type.isAnnotationPresent(ConfigFile.class)) {
             throw new IllegalArgumentException(
                     type.getName() + " is not a @ConfigFile configuration model");
         }
-        return container.get(type);
+        ConfigModel bound = boundConfigs.get(type);
+        if (bound != null) {
+            return type.cast(bound);
+        }
+        if (!backend.isGlobalThread()) {
+            throw new ZeroException(
+                    ErrorCode.LIFECYCLE_OFF_THREAD,
+                    "Zero.config("
+                            + type.getSimpleName()
+                            + ") must bind an undiscovered model on the server main thread");
+        }
+        if (closing) {
+            throw new ZeroException(
+                    ErrorCode.LIFECYCLE_CLOSED,
+                    "cannot bind " + type.getName() + " while Zero is closing");
+        }
+        ConfigModel model = (ConfigModel) container.create(type);
+        ConfigBinder binder = platform.config(settings.converters());
+        binder.bind(model, type);
+        container.registerSingleton(type, model);
+        boundConfigs.put(type, model);
+        return type.cast(model);
     }
 
     /** The repository for an entity type, opened lazily. */
     public <T extends Entity<ID>, ID> Repository<T, ID> data(Class<T> type) {
         ensureOpen();
-        return dataStore.repository(type);
+        return dataStore().repository(type);
     }
 
     public Messages messages() {
         ensureOpen();
-        return Objects.requireNonNull(messages, "messages have not been initialised");
+        return services.messages();
     }
 
     public JavaPlugin plugin() {
@@ -283,8 +305,9 @@ public final class ZeroRuntime {
     }
 
     /**
-     * Reloads the message catalog and every bound configuration model. A failed model keeps its
-     * previous snapshot and does not stop the others; the failures are returned in the report.
+     * Reloads catalogs, then each bound model, then the key-bound schedules. Model and schedule
+     * failures are collected independently. Validation preserves old values on failure, while a
+     * failing reload hook leaves the installed values intact. Catalog warnings go to the log.
      */
     public ReloadReport reload() {
         ensureOpen();
@@ -293,11 +316,12 @@ public final class ZeroRuntime {
                     ErrorCode.LIFECYCLE_OFF_THREAD,
                     "Zero.reload() must be called from the server main thread");
         }
-        int messageEntries = messages.reload();
+        int messageEntries = services.messages().reload();
         int reloaded = 0;
         List<Diagnostic> failures = new ArrayList<>();
-        for (Class<?> configClass : configClasses) {
-            ConfigModel model = container.get(configClass.asSubclass(ConfigModel.class));
+        for (Map.Entry<Class<?>, ConfigModel> entry : boundConfigs.entrySet()) {
+            Class<?> configClass = entry.getKey();
+            ConfigModel model = entry.getValue();
             try {
                 model.reload();
                 reloaded++;
@@ -357,16 +381,22 @@ public final class ZeroRuntime {
         }
         closing = true;
         running = false;
+        services.markClosing();
         try {
-            List<RegistrationLedger.Failure> ledgerFailures = ledger.closeAll();
-            List<Container.Failure> containerFailures =
-                    container == null ? List.of() : container.close();
-            logFailures(ledgerFailures, containerFailures);
-            closeDataAndScheduler();
+            closeEverything();
         } finally {
             closed = true;
             closing = false;
         }
+    }
+
+    private void closeEverything() {
+        List<RegistrationLedger.Failure> ledgerFailures = ledger.closeAll();
+        List<Container.Failure> containerFailures =
+                container == null ? List.of() : container.close();
+        logFailures(ledgerFailures, containerFailures);
+        services.closeSignals();
+        closeDataAndScheduler();
     }
 
     private Path pluginLocation() {
@@ -401,11 +431,12 @@ public final class ZeroRuntime {
         if (configClasses.isEmpty()) {
             return;
         }
-        ConfigBinder binder = platform.config(converters);
+        ConfigBinder binder = platform.config(settings.converters());
         for (Class<?> configClass : configClasses) {
             ConfigModel model = (ConfigModel) container.create(configClass);
             binder.bind(model, configClass);
             container.registerSingleton(configClass, model);
+            boundConfigs.put(configClass, model);
         }
     }
 
@@ -418,23 +449,30 @@ public final class ZeroRuntime {
             commandInstances.add(container.create(commandClass));
         }
         CommandInstaller installer =
-                platform.commands(messages, argumentTypes, suggestions, cooldownProviders);
+                platform.commands(
+                        services.messages(),
+                        settings.argumentTypes(),
+                        settings.suggestions(),
+                        settings.cooldownProviders());
         int routes = installer.install(commandInstances);
         ledger.add("commands", installer::uninstallAll);
         return routes;
     }
 
-    private void registerExternals(Zero zero, TextBackend textBackend) {
+    private void registerExternals(Zero zero) {
         container.registerSingleton(JavaPlugin.class, plugin);
         container.registerSingleton(RuntimeBackend.class, backend);
         container.registerSingleton(Scheduler.class, scheduler);
-        container.registerSingleton(Messages.class, messages);
-        container.registerSingleton(UiService.class, uiService);
-        container.registerSingleton(TextBackend.class, textBackend);
-        container.registerSingleton(DataStore.class, dataStore);
-        container.registerSingleton(ItemRenderer.class, itemRenderer);
         container.registerSingleton(Logger.class, plugin.getLogger());
         container.registerSingleton(Zero.class, zero);
+        container.registerSupplier(TextBackend.class, services::textBackend);
+        container.registerSupplier(Messages.class, services::messages);
+        container.registerSupplier(ItemRenderer.class, services::items);
+        container.registerSupplier(UiService.class, services::ui);
+        container.registerSupplier(ExecutionService.class, services::execution);
+        container.registerSupplier(SelectionService.class, services::selection);
+        container.registerSupplier(DataStore.class, services::dataStore);
+        container.registerSupplier(SignalScope.class, services::signals);
     }
 
     private int registerListeners() {
@@ -466,19 +504,25 @@ public final class ZeroRuntime {
 
     private void rollback() {
         running = false;
-        List<RegistrationLedger.Failure> ledgerFailures = ledger.closeAll();
-        List<Container.Failure> containerFailures =
-                container == null ? List.of() : container.close();
-        logFailures(ledgerFailures, containerFailures);
-        closeDataAndScheduler();
-        closed = true;
+        services.markClosing();
+        try {
+            closeEverything();
+        } finally {
+            closed = true;
+        }
+    }
+
+    private void reportSignalFailure(Throwable failure) {
+        plugin.getLogger()
+                .log(
+                        Level.WARNING,
+                        PREFIX + "signal graph failure: " + failure.getMessage(),
+                        failure);
     }
 
     private void closeDataAndScheduler() {
         try {
-            if (dataStore != null) {
-                dataStore.close();
-            }
+            services.closeDataStore();
         } finally {
             platform.close();
         }
@@ -509,13 +553,13 @@ public final class ZeroRuntime {
         }
     }
 
-    private LocaleResolver localeResolver() {
-        return configuredLocaleResolver == null
-                ? LocaleResolver.playerLocale(localeFallback)
-                : configuredLocaleResolver;
+    private static LocaleResolver localeResolver(ZeroSettings settings) {
+        return settings.localeResolver() == null
+                ? LocaleResolver.playerLocale(settings.localeFallback())
+                : settings.localeResolver();
     }
 
-    private String namespace() {
+    private static String namespace(JavaPlugin plugin) {
         String name = plugin.getName().toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9_-]", "_");
         if (name.isEmpty()) {
             throw new ZeroException(

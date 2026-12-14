@@ -1,0 +1,143 @@
+---
+title: "Messages"
+description: "The message facade, text values, arguments, keys and locale resolution."
+---
+
+`Messages` renders MiniMessage catalogs per recipient. A key resolves at render time in the
+recipient's locale; a missing key renders as `namespace:path` and logs one warning per key and
+locale, never throwing.
+
+```java
+messages.send(player, messages.key("shop.bought"),
+        Arg.string("item", item.name()),
+        Arg.number("price", price));
+```
+
+## Catalogs
+
+Catalogs live in `plugins/<Plugin>/messages/<locale>.yml`, as YAML mappings that are flattened into dotted keys.
+
+```yaml
+shop:
+  bought: "<green>Bought <white><item></white> for <gold><price></gold>."
+  cooldown: "<red>Wait <seconds>s before using this again."
+```
+
+The directory defaults to `messages` (`ZeroBuilder.messages("lang")` changes it) and the fallback
+locale defaults to `Locale.US` (`localeFallback`). A catalog file is named by its locale tag:
+`en.yml`, `en_us.yml` (normalised to `en-us`), `zh_cn.yml`, `de-de.yml`. The lookup order for a
+requested locale is: full tag, language, fallback tag, fallback language. The `LocaleResolver`
+chooses the locale for each audience; the default reads `Player#locale()` and falls back.
+
+## `Messages`
+
+`com.ultikits.zero.api.text.Messages` — the facade.
+
+| Method | Returns | Notes |
+| --- | --- | --- |
+| `key(String path)` | `MessageKey` | Namespaced key in this plugin's catalog. |
+| `reload()` | `int` | Reloads and swaps the catalogs atomically; returns the message count. |
+| `send(Audience, Text\|MessageKey\|String, Arg...)` | `void` | Renders once per recipient, so a server broadcast localizes per player. |
+| `sendActionBar(Audience, ...)` | `void` | Action-bar variant. |
+| `sendTitle(Audience, title, subtitle, Arg...)` | `void` | Title and subtitle; default fades are 0.5 s in, 3 s stay, 1 s out. |
+| `forEachRecipient(...)` | `void` | Broadcast helper with a per-recipient render. |
+| `render(Text\|MessageKey, Arg...)` | `Component` | Renders without an audience (fallback locale). |
+| `render(Text\|MessageKey, Locale, Arg...)` | `Component` | Renders in an explicit locale. |
+| `render(Audience, ...)` | `Component` | Renders in the recipient's locale. |
+| `has(MessageKey\|String)` | `boolean` | Whether a path exists before choosing a fallback. |
+| `sendOrDefault(Audience, MessageKey, Text fallback, Arg...)` | `void` | Sends the fallback when the key is missing. |
+| `renderOrDefault(...)` | `Component` | Render variant of the above. |
+| `namespace()` / `fallback()` | `String` / `Locale` | The plugin namespace and the fallback locale. |
+
+`send` renders once per recipient, so `messages.send(server, key)` localizes per player. Prefer a
+single `send` over a loop of `send(player, ...)` when the audience is a collection.
+
+For default title timings pass two `Text` values, two `MessageKey` values, or a `MessageKey` or
+path followed by a `Text`. For explicit timings pass two `Text` values and three non-negative
+`Duration` values before the arguments. Use `Text.plain("")` for an empty subtitle.
+
+`has`, `sendOrDefault` and `renderOrDefault` test the path across all loaded locales.
+A path defined only in an unrelated locale can still render as the key for this recipient.
+
+## `Text`
+
+`com.ultikits.zero.kernel.text.Text` — an immutable text value with its arguments.
+
+| Factory | Parsing | Key resolution |
+| --- | --- | --- |
+| `Text.plain(value)` | none | none |
+| `Text.parsed(value)` | MiniMessage | none |
+| `Text.parsed(value, Arg...)` | MiniMessage | none |
+| `Text.key(MessageKey)` | MiniMessage catalog | at render time |
+| `Text.of(MessageKey, Arg...)` | MiniMessage catalog | at render time, with arguments |
+| `Text.of(MessageKey, List<? extends Arg>)` | MiniMessage catalog | at render time, with arguments |
+
+| Accessor | Returns |
+| --- | --- |
+| `value()` | The raw template or literal. Key-backed text stores an empty string here. |
+| `arguments()` | The attached arguments. |
+| `isParsed()` / `isKey()` | Key-backed text has both flags set because the resolved template is parsed. |
+| `key()` | `Optional<MessageKey>` for a key-backed text. |
+
+`Text.plain` never parses MiniMessage; use it for untrusted text. `Text.parsed` is for trusted
+templates. `Text.of(key, args...)` carries arguments with the value, which is what item names, lore
+and stored labels need.
+
+## `Arg`
+
+`com.ultikits.zero.kernel.text.Arg` — a named placeholder.
+
+| Factory | Meaning |
+| --- | --- |
+| `Arg.string(name, value)` | Plain string, escaped for MiniMessage. |
+| `Arg.number(name, value)` | Number, formatted as text. |
+| `Arg.parsed(name, value)` | Trusted MiniMessage value. |
+
+## `MessageKey`
+
+`MessageKey.of("ultishop:shop.bought")` parses an explicit namespace and path.
+`messages.key("shop.bought")` uses the namespace of the current facade. The backend looks up
+`shop.bought` in that plugin's catalogs at render time. A reload can change the template without
+rebuilding the key.
+
+## `LocaleResolver`
+
+```java
+@FunctionalInterface
+public interface LocaleResolver {
+    Locale resolve(Audience audience);
+}
+```
+
+The default `LocaleResolver.playerLocale(fallback)` reads the player's client locale and falls back to `localeFallback`. Install a resolver
+to store a language per player:
+
+```java
+builder.localeResolver(audience ->
+        audience instanceof Player player
+                ? languages.getOrDefault(player.getUniqueId(), Locale.US)
+                : Locale.US);
+```
+
+## `TextBackend`
+
+`com.ultikits.zero.kernel.text.spi.TextBackend` is the platform port for catalog loading and
+MiniMessage rendering. Plugin code uses `Messages`; a custom `Platform` may replace the backend.
+
+| Method | Meaning |
+| --- | --- |
+| `load(Path catalogDirectory, Locale fallback)` | Reads the catalogs. |
+| `messageCount()` | Number of loaded messages. |
+| `hasMessage(String path)` | Whether a key exists. |
+| `render(Text, List<Arg>, Locale)` | Renders one value in one locale. |
+
+## Failure behaviour
+
+- A missing key renders as `namespace:path` and logs one warning per key and locale.
+- If MiniMessage throws during deserialization, the backend logs `ZERO-5004` and displays the raw template.
+- An unreadable YAML file keeps the previous catalogs. A missing directory or empty catalog set clears them.
+- Changing an existing key's namespace is not a reload; it is a compatibility change.
+
+[Install catalogs and translate messages](/docs/guides/messages) · [API reference](./index.mdx)
+
+<include cwd>content/generated-assets/api-catalog/en/messages.md</include>

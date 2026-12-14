@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
   "project": "UltiKits-Zero",
-  "version": "0.5.0",
-  "typeCount": 72,
+  "version": "0.9.0",
+  "typeCount": 94,
   "maxTypes": 100,
   "platformTypes": [
     "org.bukkit.entity.Player",
@@ -16,7 +16,11 @@
     "org.bukkit.plugin.Plugin",
     "io.papermc.paper.datacomponent.DataComponentType",
     "net.kyori.adventure.text.Component",
-    "net.kyori.adventure.audience.Audience"
+    "net.kyori.adventure.audience.Audience",
+    "org.bukkit.entity.EntityType",
+    "org.bukkit.Chunk",
+    "org.bukkit.event.Event",
+    "org.bukkit.event.EventPriority"
   ],
   "types": [
     {
@@ -32,16 +36,6 @@
     {
       "name": "com.ultikits.zero.ZeroBuilder",
       "simpleName": "ZeroBuilder",
-      "kind": "class",
-      "package": "com.ultikits.zero",
-      "layer": "bootstrap",
-      "slice": "entry",
-      "status": "experimental",
-      "since": "0.1.0"
-    },
-    {
-      "name": "com.ultikits.zero.ZeroPlugin",
-      "simpleName": "ZeroPlugin",
       "kind": "class",
       "package": "com.ultikits.zero",
       "layer": "bootstrap",
@@ -98,6 +92,16 @@
       "slice": "entry",
       "status": "experimental",
       "since": "0.5.0"
+    },
+    {
+      "name": "com.ultikits.zero.api.entry.PlatformFactory",
+      "simpleName": "PlatformFactory",
+      "kind": "interface",
+      "package": "com.ultikits.zero.api.entry",
+      "layer": "api",
+      "slice": "entry",
+      "status": "experimental",
+      "since": "0.6.0"
     },
     {
       "name": "com.ultikits.zero.api.item.ItemMarker",
@@ -168,6 +172,226 @@
       "slice": "runtime",
       "status": "experimental",
       "since": "0.1.0"
+    },
+    {
+      "name": "com.ultikits.zero.api.runtime.execution.Execution",
+      "simpleName": "Execution",
+      "kind": "interface",
+      "package": "com.ultikits.zero.api.runtime.execution",
+      "layer": "api",
+      "slice": "runtime",
+      "status": "experimental",
+      "since": "0.9.0"
+    },
+    {
+      "name": "com.ultikits.zero.api.runtime.execution.ExecutionService",
+      "simpleName": "ExecutionService",
+      "kind": "interface",
+      "package": "com.ultikits.zero.api.runtime.execution",
+      "layer": "api",
+      "slice": "runtime",
+      "status": "experimental",
+      "since": "0.9.0"
+    },
+    {
+      "name": "com.ultikits.zero.api.runtime.execution.Executor",
+      "simpleName": "Executor",
+      "kind": "interface",
+      "package": "com.ultikits.zero.api.runtime.execution",
+      "layer": "api",
+      "slice": "runtime",
+      "status": "experimental",
+      "since": "0.9.0"
+    },
+    {
+      "name": "com.ultikits.zero.api.runtime.listener.ZeroListener",
+      "simpleName": "ZeroListener",
+      "kind": "interface",
+      "package": "com.ultikits.zero.api.runtime.listener",
+      "layer": "api",
+      "slice": "runtime",
+      "status": "experimental",
+      "since": "0.9.0"
+    },
+    {
+      "name": "com.ultikits.zero.api.runtime.selection.EntityHandle",
+      "simpleName": "EntityHandle",
+      "kind": "interface",
+      "package": "com.ultikits.zero.api.runtime.selection",
+      "layer": "api",
+      "slice": "runtime",
+      "status": "experimental",
+      "since": "0.6.0"
+    },
+    {
+      "name": "com.ultikits.zero.api.runtime.selection.Handle",
+      "simpleName": "Handle",
+      "kind": "interface",
+      "package": "com.ultikits.zero.api.runtime.selection",
+      "layer": "api",
+      "slice": "runtime",
+      "status": "experimental",
+      "since": "0.6.0"
+    },
+    {
+      "name": "com.ultikits.zero.api.runtime.selection.LiveSelection",
+      "simpleName": "LiveSelection",
+      "kind": "interface",
+      "package": "com.ultikits.zero.api.runtime.selection",
+      "layer": "api",
+      "slice": "runtime",
+      "status": "experimental",
+      "since": "0.6.0"
+    },
+    {
+      "name": "com.ultikits.zero.api.runtime.selection.NumericProperty",
+      "simpleName": "NumericProperty",
+      "kind": "interface",
+      "package": "com.ultikits.zero.api.runtime.selection",
+      "layer": "api",
+      "slice": "runtime",
+      "status": "experimental",
+      "since": "0.6.0"
+    },
+    {
+      "name": "com.ultikits.zero.api.runtime.selection.PlayerHandle",
+      "simpleName": "PlayerHandle",
+      "kind": "interface",
+      "package": "com.ultikits.zero.api.runtime.selection",
+      "layer": "api",
+      "slice": "runtime",
+      "status": "experimental",
+      "since": "0.6.0"
+    },
+    {
+      "name": "com.ultikits.zero.api.runtime.selection.ReadOnlyProperty",
+      "simpleName": "ReadOnlyProperty",
+      "kind": "interface",
+      "package": "com.ultikits.zero.api.runtime.selection",
+      "layer": "api",
+      "slice": "runtime",
+      "status": "experimental",
+      "since": "0.6.0"
+    },
+    {
+      "name": "com.ultikits.zero.api.runtime.selection.Selection",
+      "simpleName": "Selection",
+      "kind": "interface",
+      "package": "com.ultikits.zero.api.runtime.selection",
+      "layer": "api",
+      "slice": "runtime",
+      "status": "experimental",
+      "since": "0.6.0"
+    },
+    {
+      "name": "com.ultikits.zero.api.runtime.selection.SelectionService",
+      "simpleName": "SelectionService",
+      "kind": "interface",
+      "package": "com.ultikits.zero.api.runtime.selection",
+      "layer": "api",
+      "slice": "runtime",
+      "status": "experimental",
+      "since": "0.6.0"
+    },
+    {
+      "name": "com.ultikits.zero.api.runtime.selection.SingleSelection",
+      "simpleName": "SingleSelection",
+      "kind": "interface",
+      "package": "com.ultikits.zero.api.runtime.selection",
+      "layer": "api",
+      "slice": "runtime",
+      "status": "experimental",
+      "since": "0.6.0"
+    },
+    {
+      "name": "com.ultikits.zero.api.runtime.selection.SnapshotSelection",
+      "simpleName": "SnapshotSelection",
+      "kind": "interface",
+      "package": "com.ultikits.zero.api.runtime.selection",
+      "layer": "api",
+      "slice": "runtime",
+      "status": "experimental",
+      "since": "0.6.0"
+    },
+    {
+      "name": "com.ultikits.zero.api.runtime.signal.AsyncSignal",
+      "simpleName": "AsyncSignal",
+      "kind": "interface",
+      "package": "com.ultikits.zero.api.runtime.signal",
+      "layer": "api",
+      "slice": "runtime",
+      "status": "experimental",
+      "since": "0.7.0"
+    },
+    {
+      "name": "com.ultikits.zero.api.runtime.signal.AsyncValue",
+      "simpleName": "AsyncValue",
+      "kind": "interface",
+      "package": "com.ultikits.zero.api.runtime.signal",
+      "layer": "api",
+      "slice": "runtime",
+      "status": "experimental",
+      "since": "0.7.0"
+    },
+    {
+      "name": "com.ultikits.zero.api.runtime.signal.ReadOnlySignal",
+      "simpleName": "ReadOnlySignal",
+      "kind": "interface",
+      "package": "com.ultikits.zero.api.runtime.signal",
+      "layer": "api",
+      "slice": "runtime",
+      "status": "experimental",
+      "since": "0.7.0"
+    },
+    {
+      "name": "com.ultikits.zero.api.runtime.signal.Ref",
+      "simpleName": "Ref",
+      "kind": "interface",
+      "package": "com.ultikits.zero.api.runtime.signal",
+      "layer": "api",
+      "slice": "runtime",
+      "status": "experimental",
+      "since": "0.7.0"
+    },
+    {
+      "name": "com.ultikits.zero.api.runtime.signal.Signal",
+      "simpleName": "Signal",
+      "kind": "interface",
+      "package": "com.ultikits.zero.api.runtime.signal",
+      "layer": "api",
+      "slice": "runtime",
+      "status": "experimental",
+      "since": "0.7.0"
+    },
+    {
+      "name": "com.ultikits.zero.api.runtime.signal.SignalScope",
+      "simpleName": "SignalScope",
+      "kind": "interface",
+      "package": "com.ultikits.zero.api.runtime.signal",
+      "layer": "api",
+      "slice": "runtime",
+      "status": "experimental",
+      "since": "0.7.0"
+    },
+    {
+      "name": "com.ultikits.zero.api.runtime.signal.Subscription",
+      "simpleName": "Subscription",
+      "kind": "interface",
+      "package": "com.ultikits.zero.api.runtime.signal",
+      "layer": "api",
+      "slice": "runtime",
+      "status": "experimental",
+      "since": "0.7.0"
+    },
+    {
+      "name": "com.ultikits.zero.api.runtime.spi.ListenerRegistrar",
+      "simpleName": "ListenerRegistrar",
+      "kind": "interface",
+      "package": "com.ultikits.zero.api.runtime.spi",
+      "layer": "api",
+      "slice": "runtime",
+      "status": "experimental",
+      "since": "0.9.0"
     },
     {
       "name": "com.ultikits.zero.api.text.LocaleResolver",
@@ -717,7 +941,7 @@
       "layer": "platform",
       "slice": "entry",
       "status": "experimental",
-      "since": "0.5.0"
+      "since": "0.9.0"
     },
     {
       "name": "com.ultikits.zero.platform.paper.PaperPlatform",
@@ -727,17 +951,17 @@
       "layer": "platform",
       "slice": "entry",
       "status": "experimental",
-      "since": "0.5.0"
+      "since": "0.9.0"
     },
     {
-      "name": "com.ultikits.zero.platform.universal.UniversalPlatform",
-      "simpleName": "UniversalPlatform",
+      "name": "com.ultikits.zero.platform.paper.ZeroPlugin",
+      "simpleName": "ZeroPlugin",
       "kind": "class",
-      "package": "com.ultikits.zero.platform.universal",
+      "package": "com.ultikits.zero.platform.paper",
       "layer": "platform",
       "slice": "entry",
       "status": "experimental",
-      "since": "0.5.0"
+      "since": "0.1.0"
     }
   ]
 }

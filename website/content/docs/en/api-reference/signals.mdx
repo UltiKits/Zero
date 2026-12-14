@@ -1,0 +1,116 @@
+---
+title: "Signals"
+description: "The scope-owned reactive graph: state, derived values, effects and async loading."
+---
+
+Use a `SignalScope` to create writable state, lazy derived values, effects and asynchronous
+loads. The public types live in `com.ultikits.zero.api.runtime.signal`.
+
+```java
+@Component
+public final class ShopState {
+    private final Signal<Integer> stock;
+    private final ReadOnlySignal<Boolean> soldOut;
+
+    public ShopState(SignalScope signals) {
+        this.stock = signals.state(10);
+        this.soldOut = signals.computed(ref -> stock.get() <= 0);
+    }
+}
+```
+
+## `SignalScope`
+
+The root scope is created when first injected or requested with `zero.signals()`.
+`Zero.close()` disposes an initialized scope after `@PreDestroy`. Child scopes are created with
+`fork()` and closed by their owner.
+
+| Method | Meaning |
+| --- | --- |
+| `static create(BooleanSupplier, Consumer<Throwable>)` | Creates a root for tests or embedding with a thread guard and failure handler. |
+| `state(T initial)` | Writable state with `Objects.equals` equality. |
+| `state(T initial, BiPredicate<T,T> equality)` | Writable state with a custom equality rule. |
+| `computed(Function<Ref, T> computation)` | Lazy, memoized derived value. Must be pure; writing fails with `ZERO-4204`. |
+| `effect(Consumer<Ref> body)` | Runs immediately and after each dependency change; returns a `Subscription`. |
+| `async(Scheduler scheduler, Supplier<T> loader)` | Returns an `AsyncSignal<T>`, a read-only view of `AsyncValue<T>` with `refresh()`. |
+| `fork()` / `fork(String name)` | A child scope; the name appears in failure messages. |
+| `batch(Runnable action)` | Settles invalidations at the end of the outermost batch. |
+| `onClose(Runnable action)` | Registers cleanup and returns a `Subscription` to unregister it. |
+| `closeWithFailures()` | Closes children first, then its own nodes in reverse creation order; returns `List<SignalScope.Failure>` with locations and causes. |
+| `close()` | `closeWithFailures()` without returning the failures. |
+| `isClosed()` | Whether the scope is closed. |
+
+Rules:
+
+- All values are non-null.
+- A write that compares equal does not invalidate dependents.
+- Computed values are lazy and memoized; effects run immediately and again synchronously at the end
+  of the outermost write or `batch(...)`.
+- An evaluation may watch signals in its own scope or an ancestor. Dependencies on a child,
+  sibling or unrelated graph fail with `ZERO-4201`.
+- A child scope may be used in try-with-resources; `@PlayerCache Map<UUID, SignalScope>` closes a
+  player's scope on quit.
+
+## `Signal` and `ReadOnlySignal`
+
+| Type | Method | Meaning |
+| --- | --- | --- |
+| `ReadOnlySignal<T>` | `T get()` | Reads, registers a dependency in a computation/effect, and evaluates if needed. |
+| `ReadOnlySignal<T>` | `T peek()` | Reads without registering a dependency. |
+| `Signal<T>` | `set(T value)` | Writes; equal values do not notify. |
+| `Signal<T>` | `update(UnaryOperator<T>)` | Reads and writes atomically on the global thread. |
+| `Signal<T>` | `asReadOnly()` | The view to hand to consumers. |
+
+`Signal` extends `ReadOnlySignal`, so a component can keep the writable reference private and inject
+the owning service into consumers that need the read-only view.
+
+## `Ref` and `Subscription`
+
+| Type | Method | Meaning |
+| --- | --- | --- |
+| `Ref` | `<T> T watch(ReadOnlySignal<T>)` | Reads a signal and records the dependency. |
+| `Ref` | `onDispose(Runnable)` | Registers cleanup that runs before the next computation and on scope close. |
+| `Subscription` | `dispose()` | Stops an effect; idempotent. |
+| `Subscription` | `isDisposed()` | Current state. |
+
+## `AsyncSignal` and `AsyncValue`
+
+```java
+AsyncSignal<List<String>> names = signals.async(zero.scheduler(), this::readNamesFromFile);
+List<String> visible = names.get().valueOrElse(List.of());
+// Call names.refresh() when another load is needed.
+```
+
+| Type | Member | Meaning |
+| --- | --- | --- |
+| `AsyncSignal<T>` | `refresh()` | Starts a new load. |
+| `AsyncSignal<T>` | `isLoading()` | `get().isLoading()` convenience. |
+| `AsyncValue<T>` | `isLoading()`, `data()`, `error()`, `previousValue()`, `valueOrElse(fallback)` | The union of loading, data and error. |
+| `AsyncValue<T>` | `loading()` / `loading(previous)` / `data(value)` / `error(cause[, previous])` | Factories. |
+| `AsyncValue.Loading` / `Data` / `Error` | — | The three records. |
+
+A load keeps the previous value available through `previousValue()` while it is loading, so a view
+does not flash empty between refreshes. The loader runs on an async thread; the signal is updated on
+the global thread.
+
+## Threading
+
+Read `isClosed()` and state snapshots from any thread. Use the global thread for graph operations. Writes, computed evaluation, effects, node creation and scope lifecycle are all global.
+Off-thread calls fail with `ZERO-4202`; use-after-close with `ZERO-4203`; node creation inside an
+evaluation with `ZERO-4204`.
+
+An effect body must not create nodes, close scopes or dispose subscriptions. It may read signals and
+write other signals; those writes settle before the outer call returns. A failing first run throws
+`ZERO-4205` and disposes the effect; a later failure is reported to the scope's failure handler and
+the effect stays subscribed.
+
+## Ownership
+
+The graph is owned by its scope, not by a static registry. The root scope belongs to `Zero`; a child
+belongs to the component that created it. Closing a child releases its nodes; closing the root
+releases everything. `Zero.close()` closes the root after `@PreDestroy`, so a component can still
+read its signals during its own cleanup.
+
+[Refresh a menu when stock changes](/docs/guides/signals) · [API reference](./index.mdx)
+
+<include cwd>content/generated-assets/api-catalog/en/signals.md</include>

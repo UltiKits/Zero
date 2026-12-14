@@ -14,6 +14,7 @@ import com.ultikits.zero.kernel.runtime.Priority;
 import com.ultikits.zero.kernel.runtime.ZeroException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.Test;
 
 class ContainerTest {
@@ -156,6 +157,69 @@ class ContainerTest {
         container.instantiateComponents();
         assertThat(container.close()).isEmpty();
         assertThat(container.close()).isEmpty();
+    }
+
+    @Test
+    void externalSuppliersAreCreatedOnFirstResolutionOnly() {
+        EventLog log = new EventLog();
+        AtomicInteger calls = new AtomicInteger();
+        Container container = container(SupplierConsumer.class);
+        container.registerSupplier(
+                EventLog.class,
+                () -> {
+                    calls.incrementAndGet();
+                    return log;
+                });
+
+        assertThat(calls).hasValue(0);
+        container.instantiateComponents();
+        assertThat(calls).hasValue(1);
+        assertThat(container.get(EventLog.class)).isSameAs(log);
+        assertThat(calls).hasValue(1);
+        container.close();
+    }
+
+    @Test
+    void unusedExternalSuppliersAreNotEvaluated() {
+        AtomicInteger calls = new AtomicInteger();
+        Container container = container(Dependency.class);
+        container.registerSupplier(
+                EventLog.class,
+                () -> {
+                    calls.incrementAndGet();
+                    return new EventLog();
+                });
+
+        container.instantiateComponents();
+        container.close();
+
+        assertThat(calls).hasValue(0);
+    }
+
+    @Test
+    void supplierReturningNullIsAValidationFailure() {
+        Container container = container(SupplierConsumer.class);
+        container.registerSupplier(EventLog.class, () -> null);
+
+        assertThatThrownBy(container::instantiateComponents)
+                .isInstanceOf(ZeroException.class)
+                .satisfies(
+                        exception ->
+                                assertThat(((ZeroException) exception).code())
+                                        .isEqualTo(ErrorCode.CONTAINER_INVALID_COMPONENT));
+    }
+
+    @Test
+    void supplierReturningTheWrongTypeIsAValidationFailure() {
+        Container container = container(SupplierConsumer.class);
+        container.registerSupplier(EventLog.class, () -> "not an event log");
+
+        assertThatThrownBy(container::instantiateComponents)
+                .isInstanceOf(ZeroException.class)
+                .satisfies(
+                        exception ->
+                                assertThat(((ZeroException) exception).code())
+                                        .isEqualTo(ErrorCode.CONTAINER_INVALID_COMPONENT));
     }
 
     private static Container container(Class<?>... types) {
@@ -319,5 +383,14 @@ class ContainerTest {
 
     static final class External {
         @Autowired private Dependency dependency;
+    }
+
+    @Component
+    static final class SupplierConsumer {
+        private final EventLog log;
+
+        SupplierConsumer(EventLog log) {
+            this.log = log;
+        }
     }
 }

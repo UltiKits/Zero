@@ -7,8 +7,8 @@ import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 
 /**
- * Marks a constructor, field or method as an injection point. Constructor injection is preferred;
- * field and method injection exist for optional dependencies and framework-owned beans.
+ * Marks a constructor, field or method as an injection point. Constructor and method arguments are
+ * required. For an optional dependency, use {@code @Autowired(required = false)} on a field.
  *
  * @since 0.1.0
  */
@@ -17,6 +17,6 @@ import java.lang.annotation.Target;
 @Target({ElementType.CONSTRUCTOR, ElementType.FIELD, ElementType.METHOD, ElementType.PARAMETER})
 public @interface Autowired {
 
-    /** Whether a missing dependency is a validation error. */
+    /** Whether a missing field dependency is a validation error. */
     boolean required() default true;
 }

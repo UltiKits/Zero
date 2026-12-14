@@ -1,0 +1,147 @@
+---
+title: "UI"
+description: "UI 切片提供箱子菜单、分页列表、Paper 对话框和类型化表单。"
+---
+
+UI 切片提供箱子菜单、分页列表、Paper 对话框和类型化表单。`UiService` 是服务门面，`Menu`、`PagedMenu`、`Notice`、`Confirm` 和 `Form` 是由插件构建的值对象，`UiBackend` 是平台端口。
+
+## `UiService`
+
+| 方法 | 说明 |
+| --- | --- |
+| `open(Player, Menu)` | 打开菜单或刷新玩家会话。 |
+| `update(Player, Menu)` | 行数不变时原地重绘已打开的菜单，行数变化时重新打开。无法原地更改标题。 |
+| `close(Player)` | 关闭当前菜单。 |
+| `isOpen(Player)` | 检查此服务是否拥有该玩家的会话。 |
+| `current(Player)` | 以 `Optional<Menu>` 返回当前后端持有的最新菜单。 |
+| `notice(Player, Notice)` | 显示通知对话框。 |
+| `confirm(Player, Confirm)` | 显示确认对话框。 |
+| `form(Player, Form)` | 显示类型化表单对话框。 |
+
+`UiService` 的线程亲和性为 `GLOBAL`。打开、更新和关闭操作都在服务器线程执行。可以通过 `zero.ui()` 或依赖注入取得服务实例。
+
+## `Menu`
+
+```java
+Menu menu = Menu.builder(Text.parsed("<dark_gray>Shop"), 3)
+        .button(13, Button.of(Items.builder(Material.EMERALD)
+                        .name(Text.parsed("<green>Buy")).build(),
+                p -> shops.buy(p, Material.DIAMOND, 1)))
+        .fill(Items.builder(Material.GRAY_STAINED_GLASS_PANE).build())
+        .build();
+
+zero.ui().open(player, menu);
+```
+
+| 成员 | 说明 |
+| --- | --- |
+| `builder(Text title, int rows)` | 支持 1 到 6 行，槽位数为 `rows * 9`。 |
+| `title()` / `rows()` / `size()` | 获取菜单标题、行数和槽位数。 |
+| `button(slot)` / `buttons()` | 查找指定按钮或获取全部按钮。 |
+| `onClose()` | 获取关闭时的操作（如有）。 |
+| `Builder.button(slot, Button)` | 槽位从 `0` 到 `rows * 9 - 1`。同一槽位以最后设置的按钮为准。 |
+| `Builder.button(row, column, Button)` | 行列下标均从零开始。行号最大为 `rows - 1`，列号最大为 `8`。 |
+| `Builder.button(row, column, ItemSpec, Consumer<Player>)` | 用从零开始的行列下标直接指定图标和点击操作。 |
+| `Builder.fill(ItemSpec)` / `fillBorder(ItemSpec)` | 调用 `build()` 时，用无操作的按钮填充空槽位或空边框槽位。显式指定的按钮总是优先。 |
+| `Builder.onClose(Consumer<Player>)` | 玩家关闭菜单、退出游戏或插件主动关闭菜单时，回调执行一次。 |
+| `Builder.build()` | 构建并固定菜单。 |
+
+内置后端在两种 `update` 操作期间都不会触发 `onClose`，包括因尺寸变化而重新打开物品栏时。服务关闭时会直接移除会话，不调用会话的关闭钩子。
+
+## `Button`
+
+| 工厂方法 | 行为 |
+| --- | --- |
+| `Button.of(ItemSpec, Consumer<Player>)` | 取消点击事件，关闭菜单，然后执行操作。 |
+| `Button.of(ItemSpec, BiConsumer<Player, ClickKind>)` | 行为同上，并将点击类型传给回调。 |
+| `Button.refresh(ItemSpec, Consumer<Player>)` | 执行操作期间保持菜单打开。适用于操作中调用 `UiService.update` 的情况。 |
+| `Button.refresh(ItemSpec, BiConsumer<Player, ClickKind>)` | 行为同上，并将点击类型传给回调。 |
+
+| 成员 | 说明 |
+| --- | --- |
+| `icon()` | 获取用于渲染图标的物品规格。 |
+| `keepsOpen()` | 查看执行操作时菜单是否保持打开。要刷新内容，请调用 `update`。 |
+| `click(Player, ClickKind)` | 执行点击操作，由后端调用。 |
+
+`ClickKind` 的可选值为 `LEFT`、`RIGHT`、`SHIFT_LEFT`、`SHIFT_RIGHT`、`MIDDLE`、`DOUBLE_CLICK` 和 `OTHER`。
+
+## `PagedMenu`
+
+```java
+PagedMenu<Kit> kits = PagedMenu.builder(Text.parsed("<dark_gray>Kits"), 6, kitList)
+        .icon(kit -> Items.builder(kit.icon()).name(Text.plain(kit.name())).build())
+        .onSelect((p, kit) -> give(p, kit))
+        .build();
+kits.open(zero.ui(), player, 0);
+```
+
+| 成员 | 说明 |
+| --- | --- |
+| `builder(Text, rows, List<T>)` | 支持 2 到 6 行。前 `rows - 1` 行放置条目，最后一行用于导航。 |
+| `pages()` / `pageSize()` | 获取总页数和每页条目数。 |
+| `view(page, UiService)` | 创建指定页的菜单视图。 |
+| `open(UiService, Player, page)` | 打开指定页，超出范围的页码会调整到最近的有效页。 |
+| `Builder.icon(Function<T, ItemSpec>)` | 指定必需的条目渲染器。 |
+| `Builder.onSelect(BiConsumer<Player, T>)` | 设置条目的点击操作。 |
+| `Builder.previous(slot, ItemSpec)` / `next(slot, ItemSpec)` | 自定义导航按钮的槽位，在最后一行选择两个不同的槽位。 |
+| `Builder.onClose(Consumer<Player>)` | 设置关闭钩子。 |
+
+空列表也会产生一个空白页。翻页时菜单原地更新。
+
+## `Notice` 与 `Confirm`
+
+```java
+zero.ui().notice(player, new Notice(Text.parsed("<green>Saved.")));
+```
+
+`Notice(Text text)` 是记录类，提供便捷工厂方法 `plain(String)`。
+
+```java
+Confirm confirm = Confirm.builder(Text.plain("Teleport?"), Text.plain("This costs 10 coins."))
+        .labels(Text.plain("Teleport"), Text.plain("Cancel"))
+        .onConfirm(p -> teleport(p))
+        .onCancel(p -> {})
+        .build();
+zero.ui().confirm(player, confirm);
+```
+
+| 成员 | 说明 |
+| --- | --- |
+| `title()` / `body()` | 对话框的标题和正文。 |
+| `confirmLabel()` / `cancelLabel()` | 确认和取消按钮的文字，默认为 “Confirm” 和 “Cancel”。 |
+| `onConfirm()` / `onCancel()` | 确认和取消时的回调。 |
+
+## `Form`
+
+```java
+Form.builder(Text.plain("Configure"))
+        .text("name", Text.plain("Name"), true)
+        .toggle("enabled", Text.plain("Enabled"), true)
+        .number("amount", Text.plain("Amount"), 1, 64, 1, 8)
+        .choice("mode", Text.plain("Mode"), List.of(new Form.Option("a", Text.plain("A"))), "a")
+        .onSubmit(answers -> { /* values arrive as strings */ })
+        .build();
+```
+
+构建器提供 `text(key, label, required[, initial])`、`toggle(key, label, initial)`、`number(key, label, min, max, step, initial)`、`choice(key, label, options, initial)`、`onSubmit(Consumer<Map<String, String>>)` 和 `onCancel(Consumer<Player>)`。
+
+表单答案均以字符串形式传入。开关值为 `"true"` 或 `"false"`，数字为十进制文本，选择项为选项 ID。必填字段为空白时会再次提示。表单至少要有一个字段，且各字段的键必须唯一。数字字段要求 `min < max`、步长为正且初始值在范围内。选择字段至少要有一个选项，选项 ID 必须唯一，初始 ID 必须有效。按下取消按钮时调用 `onCancel`。
+
+## `UiBackend`
+
+`com.ultikits.zero.api.ui.spi.UiBackend` 是 UI 的平台端口。
+
+| 方法 | 说明 |
+| --- | --- |
+| `open(Player, Menu)` | 打开或刷新菜单。 |
+| `update(Player, Menu)` | 原地刷新菜单。默认实现先关闭再打开。 |
+| `close(Player)` | 关闭会话。 |
+| `notice` / `confirm` / `form` | 渲染对话框。 |
+| `isOpen(Player)` / `current(Player)` | 检查会话状态和当前菜单。 |
+| `shutdown()` | 关闭时释放会话。 |
+
+后端会取消点击事件，玩家退出时会移除会话。表单会在提交前收集必填字段。Paper 适配器通过 Paper 对话框 API 渲染对话框，测试平台可以用模拟会话来呈现。
+
+[构建菜单与对话框](/docs/guides/menus-and-dialogs) · [API 参考](./index.mdx)
+
+<include cwd>content/generated-assets/api-catalog/zh-CN/ui.md</include>

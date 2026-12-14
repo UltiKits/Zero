@@ -6,22 +6,24 @@ body:
   - type: markdown
     attributes:
       value: |
-        Thanks for the report. Please remove tokens, passwords, IPs and chat content from logs.
+        Please remove tokens, passwords, private paths, IPs and player data from logs.
 
-        Before filing: this project is at **M0** and has no public API yet. Build, gate and
-        documentation issues are in scope; runtime library bugs are not expected until M1.
+        For startup issues, follow the [first-run checks](https://ultikits.github.io/Zero/docs/getting-started/troubleshooting/)
+        and [error catalog](https://github.com/UltiKits/Zero/blob/main/docs/error-codes/README.md).
+        For a documentation issue, include the page URL, section and expected result.
   - type: input
     id: zero-version
     attributes:
       label: UltiKits Zero version or commit
       description: Version from the POM, or the commit SHA you built.
-      placeholder: "0.1.0 / 1a2b3c4"
+      placeholder: "0.9.0 / 1a2b3c4"
     validations:
       required: true
   - type: input
     id: paper-version
     attributes:
-      label: Paper version
+      label: Paper or Folia version
+      description: Include the server build. Use N/A for build or documentation issues.
       placeholder: "26.3.build.258-stable"
     validations:
       required: true
@@ -29,8 +31,17 @@ body:
     id: java-version
     attributes:
       label: Java version
-      description: Output of `java -version`.
+      description: Output of `java -version`, or N/A for documentation issues.
       placeholder: "25.0.3"
+    validations:
+      required: true
+  - type: dropdown
+    id: artifact
+    attributes:
+      label: Artifact
+      options:
+        - UltiKits-Zero-Paper
+        - Build or documentation only
     validations:
       required: true
   - type: dropdown
@@ -41,7 +52,7 @@ body:
         - Shade
         - plugin.yml libraries
         - paper-plugin.yml loader
-        - Build or CI only
+        - Build, CI or documentation only
     validations:
       required: true
   - type: input
@@ -81,7 +92,7 @@ body:
     attributes:
       label: Checks
       options:
-        - label: I am running JDK 25 and Paper 26.3 (the only supported baseline).
+        - label: I checked the compatibility policy for my platform or this issue is independent of the server.
           required: true
         - label: I searched existing issues before filing this one.
           required: true

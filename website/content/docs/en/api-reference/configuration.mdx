@@ -1,0 +1,122 @@
+---
+title: "Configuration"
+description: "Config models, entries, validators and converters."
+---
+
+A `ConfigModel` declares the paths, defaults, comments and constraints for one YAML file.
+Zero validates conversions before installing values or adding missing keys.
+
+```java
+@ConfigFile("config.yml")
+public final class ShopConfig extends ConfigModel {
+    @Entry(path = "shop.enabled", comment = "Enable the shop.")
+    private boolean enabled = true;
+
+    @Entry(path = "shop.max-items")
+    @Range(min = 1, max = 64)
+    private int maxItems = 16;
+}
+```
+
+## `@ConfigFile`
+
+| Element | Type | Meaning |
+| --- | --- | --- |
+| `value` | `String` | File name relative to the plugin data folder. |
+
+Extend `ConfigModel`. To inject it at startup, register `builder.config(ShopConfig.class)`
+or scan its package. A first `zero.config(ShopConfig.class)` call can also bind an
+undeclared model on the global thread. Later calls return the same instance.
+
+## `@Entry`
+
+| Element | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `path` | `String` | `""` | Dotted YAML path; empty means the field name. |
+| `comment` | `String` | `""` | Comment written above a missing key. Existing comments are never rewritten. |
+
+## Constraints
+
+| Annotation | Elements | Applies to |
+| --- | --- | --- |
+| `@Range` | `min`, `max` (long) | Numeric fields |
+| `@Size` | `min`, `max` (int) | `String`, `List`, `Set` |
+| `@Pattern` | `value` (regular expression) | `String` |
+| `@NotEmpty` | — | `String`, `List`, `Set` |
+
+All field errors are reported together with `file:path` locations. Nothing is written when any field
+fails validation.
+
+## Supported field types
+
+`String`, `boolean`, `int`, `long`, `float`, `double` and wrappers, enums, `UUID`, `Duration` (`100ms`, `30s`,
+`5m`, `2h`, `3d` or ISO-8601 such as `PT30S`), `Material`, `NamespacedKey`, `World`, and
+`List<T>`/`Set<T>` of those scalar types. `Map` fields are not supported. An explicit YAML `null` is
+treated as missing. Missing keys use the current field value, which may differ from its initializer on reload.
+
+A field with an unsupported type fails binding with a declaration diagnostic rather than silently
+reading `null`. To bind an application type, register a `ConfigConverter`.
+
+## `ConfigConverter`
+
+```java
+public interface ConfigConverter<T> {
+    T read(Object raw);
+    Object write(T value);
+}
+```
+
+```java
+builder.converter(Money.class, new ConfigConverter<Money>() {
+    @Override public Money read(Object raw) { return Money.parse(String.valueOf(raw)); }
+    @Override public Object write(Money value) { return value.toString(); }
+});
+```
+
+A registered converter overrides the built-in conversion for its type and applies to scalar
+fields and `List<T>`/`Set<T>` elements. A duplicate
+converter registration is rejected.
+
+## `ConfigModel`
+
+`com.ultikits.zero.kernel.config.ConfigModel` — the base class. The binder owns the internals; a
+model overrides only the hooks it needs.
+
+| Member | Meaning |
+| --- | --- |
+| `final reload()` | Re-reads the file and keeps the previous snapshot when validation fails. |
+| `final save()` | Validates every entry, then replaces values in place (comments and unknown keys survive) and appends missing keys. A failed validation writes nothing. |
+| `protected onBound()` | Called once when the model is bound. |
+| `protected onReload()` | Called after a successful reload; a good place to invalidate derived caches. |
+
+Calling `reload()` or `save()` before binding throws `IllegalStateException`.
+
+## `ConfigBinder`
+
+`com.ultikits.zero.api.config.spi.ConfigBinder` is the platform port for binding. Plugin code
+normally does not use it; a custom `Platform` returns an implementation from `config(...)`.
+
+| Method | Meaning |
+| --- | --- |
+| `bind(ConfigModel model, Class<?> type)` | Binds one model to its `@ConfigFile`; the binder stores the reload and save hooks on the model. |
+
+## Reload
+
+`zero.reload()` reloads every bound configuration and the message catalog in one call and returns a
+`ReloadReport`. A document that fails validation keeps its previous values; the report lists the
+failure. `onReload()` runs after installation. If the hook throws, the new snapshot remains
+installed. Schedule provider failures appear in the same report. Catalog warnings go to the log.
+
+```java
+ReloadReport report = zero.reload();
+if (!report.successful()) {
+    report.failures().forEach(failure -> sender.sendMessage(failure.format()));
+}
+```
+
+`ConfigModel.reload()` reloads one model; `save()` writes the current field values back. Neither
+rebuilds components or changes the schema.
+
+[Bind and reload YAML](/docs/guides/configuration) · [API reference](./index.mdx)
+
+<include cwd>content/generated-assets/api-catalog/en/configuration.md</include>

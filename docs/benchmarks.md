@@ -1,19 +1,26 @@
 # Benchmarks
 
-Status: living record. Baseline: `0.5.0`. Owner: performance owner. Review: every release and
+Status: living record. Baseline: `0.9.0`. Owner: performance owner. Review: every release and
 whenever a start-up or per-call hot path changes.
 
-The JMH suite lives in [`../benchmarks`](../benchmarks) and is deliberately outside the library
-reactor. It depends on the installed `com.ultikits:UltiKits-Zero:0.5.0` (universal) artifact, so the numbers
-measure the published shape.
+[StartupBenchmark.resolveAndClose](../benchmarks/src/main/java/com/ultikits/zero/benchmarks/StartupBenchmark.java)
+measures container creation, resolution of three components and close. This standalone JMH
+project uses the locally installed `UltiKits-Zero-Paper` JAR. The benchmark excludes JAR scanning,
+server startup, catalog reads and data file access. See the
+[capacity guide](../website/content/docs/en/%28documentation%29/advanced/performance-and-capacity.md) for checks on a live plugin.
+
+## Reproduce the smoke run
+
+From the repository root with JDK 25 on `PATH`, build the library and the standalone harness.
 
 ```bash
-./mvnw -B -ntp -DskipTests install
+./mvnw -B -ntp install
 ./mvnw -B -ntp -f benchmarks/pom.xml package
-java -jar benchmarks/target/zero-benchmarks-0.5.0.jar
+java -jar benchmarks/target/zero-benchmarks-0.9.0.jar StartupBenchmark.resolveAndClose \
+    -f 1 -wi 1 -i 1 -w 1s -r 1s
 ```
 
-## Smoke baseline
+## Historical smoke baseline
 
 Measured on 2026-12-08 with JDK 25 (Temurin 25.0.3), Apple Silicon macOS, one fork, one warm-up
 iteration and one measurement second (`-f 1 -wi 1 -i 1 -w 1s -r 1s`):
@@ -22,6 +29,6 @@ iteration and one measurement second (`-f 1 -wi 1 -i 1 -w 1s -r 1s`):
 | --- | --- | --- |
 | `StartupBenchmark.resolveAndClose` | `avgt` | `1.187 us/op` |
 
-This is a **smoke baseline**, not a release threshold: it detects order-of-magnitude regressions and
-proves the benchmark harness still runs. Change the table only with a fresh run and the same flags;
-record the host and JVM next to the number.
+The dated result predates this checkout. CI compiles the harness and imposes no timing threshold.
+For performance claims, compare multiple forks and iterations on the same machine and JVM.
+Record the tested revision, flags, environment and variance alongside the numbers.

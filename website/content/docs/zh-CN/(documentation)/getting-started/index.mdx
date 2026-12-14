@@ -1,0 +1,84 @@
+---
+title: 入门
+description: 从新建插件、渐进式接入到运行示例，选择适合当前项目的起点。
+---
+
+UltiKits Zero 是面向 Paper 与 Folia 插件的 Java 库。你可以先用它注册一条命令，在现有代码中使用配置和消息 API，也可以让它发现插件 JAR 中的组件。每个插件都拥有自己的 Zero 实例。
+
+## 选择起点
+
+<Callout type="info" title="开始前">
+使用 JDK 25，确认服务端满足 [Paper API 要求](./requirements.md)。使用唯一的已发布发行包，并选择一种加载方式。支持 Folia 前，请先检查[区域线程归属](../advanced/folia-and-regions.md)。
+</Callout>
+
+<Tabs items={['新建插件', '现有 JavaPlugin', '从 UltiTools 迁移']}>
+  <Tab value="新建插件">
+    <Steps>
+      <Step>
+        **[安装 Zero](./installation.md)**
+
+        新建 Maven 工程，使用 `UltiKits-Zero-Paper` 和 Shade 打包。也可以用 Python 3 [直接生成项目](./installation.md#generate-the-example-from-this-checkout)。
+      </Step>
+      <Step>
+        **[创建 HelloZero](./first-plugin.md)**
+
+        添加插件主类、命令和 YAML 消息文件。默认扫描会发现命令类。
+      </Step>
+      <Step>
+        **[验证插件 JAR](./first-plugin.md#build-and-verify)**
+
+        部署打包后的插件，执行 `/hello Alex`，确认收到 **Hello, Alex!**。
+      </Step>
+    </Steps>
+  </Tab>
+  <Tab value="现有 JavaPlugin">
+    先[显式声明一条命令](./progressive-adoption.md)，保存 `enable()` 返回的实例，在 `onDisable()` 中调用 `close()`。[Zero Plain 示例](../cookbook/plain-plugin-sample.md)展示了如何在不开启包扫描的情况下添加配置。
+  </Tab>
+  <Tab value="从 UltiTools 迁移">
+    根据[迁移指南](../guides/migration-from-ultitools.md)对照注解和宿主服务。先使用数据副本测试导入，再切换线上服务。
+  </Tab>
+</Tabs>
+
+要试用更完整的功能，可以[构建 Zero Demo](../cookbook/sample-plugin.md)，测试菜单和家园存储。
+
+## 代码会有什么变化
+
+### 在命令所在位置声明命令
+
+下面的方法属于[第一个插件](./first-plugin.md#register-a-command-by-annotation)中的 `HelloCommand` 类。这个类定义了根命令 `hello`，并通过构造函数接收 `Messages`。
+
+```java
+@Subcommand("<name>")
+public void hello(CommandSender sender, @Arg("name") String name) {
+    messages.send(sender, "hello.greeting",
+            com.ultikits.zero.kernel.text.Arg.string("name", name));
+}
+```
+
+Zero 会注册命令路由并生成帮助信息。名字参数是字符串，因此玩家和控制台都能执行 `hello Alex`，即使 Alex 不在线也可以。问候语由消息目录中的条目决定。要给中文客户端显示中文问候语，在服务端的 `plugins/HelloZero/messages/zh.yml` 中为相同的键设置 `"<green>你好，<name>！</green>"`，重启后用中文客户端验证。更多内容见[命令指南](../guides/commands.md)和[消息指南](../guides/messages.md)。
+
+### 派生随状态变化的值
+
+组件可以注入 `SignalScope`。在全局线程上创建一个可写值，根据它派生文本并记录每次变化。此示例最初记录 `1 left`，写入新值后记录 `0 left`。
+
+```java
+Signal<Integer> stock = signals.state(1);
+ReadOnlySignal<String> label = signals.computed(ref -> ref.watch(stock) + " left");
+signals.effect(ref -> zero.logger().info(ref.watch(label)));
+stock.set(0);
+```
+
+Zero 关闭时会关闭插件的根作用域。如果状态的生命周期更短，可以创建子作用域，并在会话结束时关闭它。[响应式状态指南](../guides/signals.md)也介绍了异步加载。
+
+### 使用 Paper 类型
+
+物品描述可以直接用作菜单图标，也可以渲染为原生 `ItemStack`。在 Paper 上，假设 `Player` 变量名为 `viewer`，可以直接用描述创建按钮，需要时再渲染物品堆。
+
+```java
+ItemSpec icon = Items.builder(Material.DIAMOND).name(Text.plain("Diamond")).build();
+ItemStack stack = zero.items().render(icon, viewer);
+Button inspect = Button.of(icon, player -> player.sendMessage(stack.getType().name()));
+zero.ui().open(viewer, Menu.builder(Text.plain("Inspect"), 3).button(13, inspect).build());
+```
+
+完整示例见[物品指南](../guides/items.md)以及[菜单与对话框指南](../guides/menus-and-dialogs.md)。其他任务可以从[指南索引](../guides/index.md)或 [API 参考](../../api-reference/index.mdx)开始。

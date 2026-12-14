@@ -4,16 +4,19 @@ import com.ultikits.zero.kernel.runtime.Diagnostic;
 import java.util.List;
 
 /**
- * The outcome of {@code Zero.reload()}: how many configuration models and catalog entries were
- * reloaded, and every configuration failure in one list. A reload is best effort across models —
- * one failed model keeps its previous snapshot and does not stop the others.
+ * The outcome of {@code Zero.reload()}. Each bound model reloads independently. Validation failures
+ * preserve previous values. A failed reload hook leaves the new values installed and counts as a
+ * failure. After the models reload, tasks with a delay or period key resolve their timings again. A
+ * provider failure preserves the previous schedule.
  *
- * <p>Thread affinity: {@link com.ultikits.zero.kernel.runtime.spi.Affinity#GLOBAL} (the report is
- * created on the server thread by {@code Zero.reload()}).
+ * <p>The built-in catalog backend logs warnings separately. The entry count can reflect the
+ * previous catalogs when a file fails to parse.
  *
- * @param configs the number of configuration models reloaded successfully
- * @param messageEntries the number of catalog entries loaded
- * @param failures the configuration failures, in model order
+ * <p>Thread affinity: created on the global thread. The immutable report may be read on any thread.
+ *
+ * @param configs the number of models that reloaded successfully, including their hooks
+ * @param messageEntries the number of entries across the currently loaded catalogs
+ * @param failures model diagnostics followed by schedule diagnostics
  * @since 0.4.0
  */
 public record ReloadReport(int configs, int messageEntries, List<Diagnostic> failures) {
@@ -28,7 +31,10 @@ public record ReloadReport(int configs, int messageEntries, List<Diagnostic> fai
         failures = List.copyOf(failures);
     }
 
-    /** Whether every configuration model reloaded. */
+    /**
+     * Whether the model and schedule diagnostics are both empty. Catalog warnings are logged
+     * separately.
+     */
     public boolean successful() {
         return failures.isEmpty();
     }

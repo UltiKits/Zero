@@ -1,0 +1,101 @@
+---
+title: "Introduction"
+description: "Choose a starting point for a new plugin, an existing JavaPlugin or an UltiTools migration."
+---
+
+UltiKits Zero is a Java library for Paper and Folia plugins. You can give it one command to
+register, use its configuration and message APIs from existing code, or let it discover the
+components in your plugin JAR. Each plugin owns its own instance.
+
+## Choose your starting point
+
+<Callout type="info" title="Before building">
+Use JDK 25 and a [supported Paper API](./requirements.md). Use the one published artifact and
+choose one loading method. Review [region ownership](../advanced/folia-and-regions.md) before
+targeting Folia.
+</Callout>
+
+<Tabs items={['New plugin', 'Existing JavaPlugin', 'UltiTools']}>
+  <Tab value="New plugin">
+    <Steps>
+      <Step>
+        **[Install Zero](./installation.md)**
+
+        Create a Maven project with `UltiKits-Zero-Paper` and Shade, or
+        [generate the project](./installation.md#generate-the-example-from-this-checkout) using Python 3.
+      </Step>
+      <Step>
+        **[Create HelloZero](./first-plugin.md)**
+
+        Add the entry class, command and YAML catalog. The default scan discovers your command.
+      </Step>
+      <Step>
+        **[Verify the JAR](./first-plugin.md#build-and-verify)**
+
+        Deploy the shaded plugin and run `/hello Alex`. Expect **Hello, Alex!**
+      </Step>
+    </Steps>
+  </Tab>
+  <Tab value="Existing JavaPlugin">
+    [Declare a single command](./progressive-adoption.md) and keep the instance returned by
+    `enable()`. Close it in `onDisable()`. The [Zero Plain example](../cookbook/plain-plugin-sample.md)
+    shows how to add configuration without enabling a package scan.
+  </Tab>
+  <Tab value="UltiTools">
+    Use the [migration guide](../guides/migration-from-ultitools.md) to match annotations
+    and replace host services. Test the data import on a copy before switching servers.
+  </Tab>
+</Tabs>
+
+For a larger working example, [build Zero Demo](../cookbook/sample-plugin.md) and test its menus and saved homes.
+
+## What changes in your code
+
+### Declare a command where it runs
+
+This method belongs to the `HelloCommand` class in the [first plugin](./first-plugin.md#register-a-command-by-annotation).
+The class names the root `hello` and receives `Messages` in its constructor.
+
+```java
+@Subcommand("<name>")
+public void hello(CommandSender sender, @Arg("name") String name) {
+    messages.send(sender, "hello.greeting",
+            com.ultikits.zero.kernel.text.Arg.string("name", name));
+}
+```
+
+Zero registers the route and generates help. The name is a string, so both a player and the
+console can run `hello Alex` even when Alex is offline. A catalog entry determines the greeting.
+See [Commands](../guides/commands.md) and [Messages](../guides/messages.md).
+
+### Derive state when it changes
+
+A component can inject a `SignalScope`. On the global thread, create a writable value, derive a
+label and log each change. This example logs `1 left` initially and `0 left` after the write.
+
+```java
+Signal<Integer> stock = signals.state(1);
+ReadOnlySignal<String> label = signals.computed(ref -> ref.watch(stock) + " left");
+signals.effect(ref -> zero.logger().info(ref.watch(label)));
+stock.set(0);
+```
+
+The plugin's root scope closes with Zero. For a shorter lifetime, create a child scope and close
+it when the session ends. [Signals](../guides/signals.md) also covers asynchronous loading.
+
+### Work with Paper types
+
+An item description can serve as a menu icon or be rendered as a native `ItemStack`. On Paper,
+with a `Player` named `viewer`, use the description for the button and render a stack only when
+you need one.
+
+```java
+ItemSpec icon = Items.builder(Material.DIAMOND).name(Text.plain("Diamond")).build();
+ItemStack stack = zero.items().render(icon, viewer);
+Button inspect = Button.of(icon, player -> player.sendMessage(stack.getType().name()));
+zero.ui().open(viewer, Menu.builder(Text.plain("Inspect"), 3).button(13, inspect).build());
+```
+
+See [Items](../guides/items.md) and [Menus and dialogs](../guides/menus-and-dialogs.md) for
+complete examples. For other tasks, use the [guide index](../guides/index.md) or the
+[API reference](../../api-reference/index.mdx).

@@ -1,68 +1,44 @@
 package com.ultikits.zero.platform.paper;
 
-import com.ultikits.zero.api.command.SuggestionProvider;
-import com.ultikits.zero.api.command.spi.CommandInstaller;
-import com.ultikits.zero.api.config.spi.ConfigBinder;
 import com.ultikits.zero.api.entry.Platform;
-import com.ultikits.zero.api.item.ItemMarker;
-import com.ultikits.zero.api.item.spi.ItemRenderer;
-import com.ultikits.zero.api.runtime.Scheduler;
-import com.ultikits.zero.api.text.Messages;
-import com.ultikits.zero.api.ui.spi.UiBackend;
-import com.ultikits.zero.bukkit.command.internal.BukkitCommandInstaller;
-import com.ultikits.zero.bukkit.config.internal.YamlConfigBinder;
-import com.ultikits.zero.bukkit.item.internal.MessagesItemRenderer;
-import com.ultikits.zero.bukkit.runtime.internal.BukkitRuntimeBackend;
-import com.ultikits.zero.bukkit.runtime.internal.PlayerCacheListener;
-import com.ultikits.zero.bukkit.runtime.internal.TaskScheduler;
-import com.ultikits.zero.bukkit.text.internal.AdventureTextBackend;
-import com.ultikits.zero.bukkit.ui.internal.BukkitUiBackend;
-import com.ultikits.zero.data.internal.JsonDataStore;
-import com.ultikits.zero.kernel.command.ArgumentType;
-import com.ultikits.zero.kernel.config.spi.ConfigConverter;
-import com.ultikits.zero.kernel.data.DataStore;
 import com.ultikits.zero.kernel.runtime.spi.RuntimeBackend;
-import com.ultikits.zero.kernel.text.spi.TextBackend;
-import com.ultikits.zero.platform.paper.ui.internal.PaperDialogPresenter;
-import java.nio.file.Path;
-import java.time.Duration;
-import java.util.Map;
-import java.util.Objects;
-import java.util.UUID;
-import java.util.function.Consumer;
-import java.util.function.IntSupplier;
-import java.util.logging.Logger;
 import org.bukkit.plugin.java.JavaPlugin;
 
 /**
- * The Paper platform: the Bukkit adapters plus Paper's registry-backed dialogs.
+ * The Paper-family platform: the Bukkit adapters plus Paper's registry-backed dialogs, with the
+ * runtime backend chosen for the server the plugin is running on.
  *
- * <p>Construct one instance on the server thread and pass it to {@link
- * com.ultikits.zero.Zero#builder(JavaPlugin, Platform)}. Folia reuses this class with its own
- * {@link RuntimeBackend}, so the rest of the wiring stays identical.
+ * <p>{@link ZeroPlugin} calls {@link #create(JavaPlugin)} during {@code onEnable}; plugin authors
+ * that write the lifecycle themselves call the same factory and pass the result to {@code
+ * Zero.builder(plugin, platform)}. The factory probes the server for Folia's global-region class:
+ * on Folia it returns the regionized backend, on Paper the standard Bukkit scheduler. Use {@link
+ * #create(JavaPlugin, RuntimeBackend)} only when supplying a backend explicitly.
  *
- * <p>Audience: plugin authors on Paper and platform integrators.
+ * <p>Audience: plugin authors on Paper and Folia; platform integrators.
  *
- * <p>Lifecycle: created before activation; {@link #close()} is called once by the composition root.
+ * <p>Lifecycle: stateless factory; the returned platform is created before activation and closed
+ * once by the composition root.
  *
- * <p>Thread affinity: GLOBAL for construction and close; the factory methods are called during
+ * <p>Thread affinity: GLOBAL for creation and close; the factory methods are called during
  * activation on the server thread.
  *
- * @since 0.5.0
+ * <p>API status: experimental
+ *
+ * @since 0.9.0
  */
-public final class PaperPlatform implements Platform {
+public final class PaperPlatform {
 
-    private final JavaPlugin plugin;
-    private final RuntimeBackend runtime;
-    private final TaskScheduler scheduler;
+    private PaperPlatform() {}
 
     /**
-     * Creates a Paper platform with the standard Bukkit scheduler.
+     * Creates the platform for the running server, selecting the Folia runtime backend when Folia's
+     * global-region server class is present.
      *
      * @param plugin the host plugin
+     * @return the platform to wire
      */
-    public PaperPlatform(JavaPlugin plugin) {
-        this(plugin, new BukkitRuntimeBackend(plugin));
+    public static Platform create(JavaPlugin plugin) {
+        return PaperPlatforms.create(plugin);
     }
 
     /**
@@ -71,66 +47,9 @@ public final class PaperPlatform implements Platform {
      *
      * @param plugin the host plugin
      * @param runtime the scheduling and listener backend
+     * @return the platform to wire
      */
-    public PaperPlatform(JavaPlugin plugin, RuntimeBackend runtime) {
-        this.plugin = Objects.requireNonNull(plugin, "plugin");
-        this.runtime = Objects.requireNonNull(runtime, "runtime");
-        this.scheduler = new TaskScheduler(runtime);
-    }
-
-    @Override
-    public RuntimeBackend runtime() {
-        return runtime;
-    }
-
-    @Override
-    public Scheduler scheduler() {
-        return scheduler;
-    }
-
-    @Override
-    public TextBackend text() {
-        return new AdventureTextBackend(plugin.getLogger());
-    }
-
-    @Override
-    public DataStore dataStore(Path directory, Logger logger, Duration flushTimeout) {
-        return new JsonDataStore(directory, scheduler, logger, flushTimeout);
-    }
-
-    @Override
-    public ConfigBinder config(Map<Class<?>, ConfigConverter<?>> converters) {
-        return new YamlConfigBinder(plugin, converters);
-    }
-
-    @Override
-    public CommandInstaller commands(
-            Messages messages,
-            Map<Class<?>, ArgumentType<?>> argumentTypes,
-            Map<String, SuggestionProvider> suggestions,
-            Map<String, IntSupplier> cooldownProviders) {
-        return new BukkitCommandInstaller(
-                plugin, scheduler, messages, argumentTypes, suggestions, cooldownProviders);
-    }
-
-    @Override
-    public ItemRenderer items(Messages messages, ItemMarker marker) {
-        return new MessagesItemRenderer(messages, marker);
-    }
-
-    @Override
-    public UiBackend ui(Messages messages, ItemRenderer itemRenderer) {
-        return new BukkitUiBackend(
-                plugin, runtime, scheduler, messages, itemRenderer, new PaperDialogPresenter());
-    }
-
-    @Override
-    public Object playerCacheCleanup(Consumer<UUID> purge) {
-        return new PlayerCacheListener(purge);
-    }
-
-    @Override
-    public void close() {
-        scheduler.close();
+    public static Platform create(JavaPlugin plugin, RuntimeBackend runtime) {
+        return new PaperPlatformImplementation(plugin, runtime);
     }
 }

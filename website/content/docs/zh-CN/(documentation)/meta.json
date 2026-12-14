@@ -1,0 +1,7 @@
+{
+  "title": "文档",
+  "description": "安装 Zero、开发插件功能并理解运行时行为。",
+  "root": true,
+  "pagesIndex": "index",
+  "pages": ["getting-started", "guides", "core-concepts", "cookbook", "advanced"]
+}
